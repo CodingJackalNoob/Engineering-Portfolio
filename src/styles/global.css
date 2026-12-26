@@ -555,8 +555,14 @@ section{
 .atlas-hero-stage{display:grid;grid-template-columns:minmax(340px,.88fr) minmax(0,1.12fr);gap:clamp(20px,3vw,42px);align-items:center;min-width:0}
 .home-page .project-globe{padding:0}
 .atlas-profile-column{width:100%;max-width:470px;justify-self:center}
-.atlas-portrait{width:100%;max-width:430px;aspect-ratio:4/5;justify-self:center;overflow:hidden;border-radius:44% 44% 18px 18px;background:linear-gradient(145deg,#13243a,#091421)}
-.atlas-portrait>img{width:100%;height:100%;object-fit:cover}
+.atlas-portrait{width:100%;max-width:430px;aspect-ratio:4/5;justify-self:center;overflow:hidden;border:10px solid rgba(238,243,248,.94);border-radius:16px;background:linear-gradient(145deg,#13243a,#091421);box-shadow:0 24px 65px rgba(2,8,18,.34),0 0 0 1px rgba(145,164,184,.16)}
+.atlas-portrait>img{width:100%;height:100%;object-fit:cover;border-radius:7px}
+.atlas-portrait--image{width:min(78%, 320px);max-width:320px;aspect-ratio:4/3;overflow:visible;justify-self:start;margin-left:clamp(18px,4vw,54px);border:8px solid rgba(238,236,230,.96);border-bottom-width:34px;border-radius:3px;background:#e8e6df;box-shadow:1px 2px 2px rgba(0,0,0,.16),8px 18px 38px rgba(2,8,18,.38),-1px 0 0 rgba(255,255,255,.7) inset;transform:rotate(-2.25deg);transform-origin:50% 85%;transition:transform var(--duration-card) var(--ease-out),box-shadow var(--duration-card)}
+.atlas-portrait--image:before{content:"";position:absolute;z-index:3;left:50%;top:-12px;width:68px;height:20px;transform:translateX(-50%) rotate(2deg);background:rgba(210,194,156,.72);box-shadow:0 1px 2px rgba(0,0,0,.12);clip-path:polygon(3% 8%,96% 0,100% 88%,1% 100%)}
+.atlas-portrait--image:after{content:"";position:absolute;z-index:2;inset:0;pointer-events:none;border-radius:1px;opacity:.16;mix-blend-mode:screen;background-image:radial-gradient(circle at 20% 30%,rgba(255,255,255,.7) 0 1px,transparent 1.5px),radial-gradient(circle at 70% 60%,rgba(0,0,0,.5) 0 1px,transparent 1.5px);background-size:4px 4px,5px 5px}
+.atlas-portrait--image>img{position:absolute;left:8px;top:8px;width:calc(100% - 16px);height:calc(100% - 42px);object-fit:cover;border-radius:1px;filter:saturate(.82) contrast(.96) brightness(.98);box-shadow:0 0 0 1px rgba(24,28,33,.12)}
+.atlas-portrait--image:hover{transform:rotate(-.5deg) translateY(-5px);box-shadow:2px 4px 3px rgba(0,0,0,.14),12px 24px 46px rgba(2,8,18,.42),-1px 0 0 rgba(255,255,255,.7) inset}
+.atlas-portrait--image .home-portrait-caption{display:none}
 .atlas-portrait .home-portrait-caption{left:clamp(18px,3vw,34px);right:clamp(18px,3vw,34px);bottom:clamp(20px,3vw,34px)}
 .atlas-portrait .home-portrait-caption:before{content:"";position:absolute;inset:-60px -30px -28px;z-index:-1;background:linear-gradient(180deg,transparent,rgba(5,12,22,.92))}
 .atlas-portrait .home-portrait-caption strong{font-size:clamp(2.3rem,5vw,4rem)}
@@ -602,6 +608,7 @@ section{
   .atlas-hero-heading .home-name{margin-top:10px;font-size:.64rem}
   .atlas-hero-stage{grid-template-columns:1fr;gap:15px}
   .atlas-portrait{width:min(72vw,290px);max-width:290px;aspect-ratio:4/4.5}
+  .atlas-portrait--image{width:min(68vw,240px);max-width:240px;aspect-ratio:4/3;margin:8px auto 20px;justify-self:center}
   .project-globe{border-radius:12px}
   .globe-stage{min-height:300px;aspect-ratio:1.05}
   .globe-heading{top:13px;left:13px;right:13px}.globe-heading .eyebrow,.globe-heading p,.globe-status{font-size:.48rem}

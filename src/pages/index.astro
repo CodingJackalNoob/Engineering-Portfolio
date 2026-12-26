@@ -18,8 +18,8 @@ const about = await getGeneratedAbout();
 const mediaAssignments = await getGeneratedMediaAssignments();
 const heroAssignment = getMediaFieldAssignments(mediaAssignments, 'page', 'home', 'hero')[0]
   ?? getMediaFieldAssignments(mediaAssignments, 'page', 'about', 'profile')[0];
-const localPortraitPath = path.join(process.cwd(), 'public', 'images', 'about', 'jai-portrait.jpg');
-const portraitSrc = about?.profilePhoto || (existsSync(localPortraitPath) ? '/images/about/jai-portrait.jpg' : undefined);
+const localPortraitPath = path.join(process.cwd(), 'public', 'images', 'about', 'jai-portrait.png');
+const portraitSrc = about?.profilePhoto || (existsSync(localPortraitPath) ? '/images/about/jai-portrait.png' : undefined);
 const portraitAlt = about?.profilePhotoAlt || 'Portrait of Jai';
 const projects = (await getPublicProjects()).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 const inProgressProjects = projects.filter((project) => project.data.status === 'In Progress');
@@ -65,7 +65,7 @@ const photoSlots = [
       </header>
       <div class="atlas-hero-stage">
         <div class="atlas-profile-column">
-          <figure class="home-hero-visual atlas-portrait">
+          <figure class:list={['home-hero-visual', 'atlas-portrait', { 'atlas-portrait--image': Boolean(portraitSrc) }]}>
             {heroAssignment
               ? <ResponsiveMediaImage assignment={heroAssignment} loading="eager" fetchpriority="high" sizes="(max-width: 680px) 78vw, 440px" />
               : portraitSrc
