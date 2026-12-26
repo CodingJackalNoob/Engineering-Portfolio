@@ -37,6 +37,7 @@ const globeProjects = projects.map((project) => {
     category: project.data.category,
     description: project.data.description,
     technologies: project.data.technologies,
+    location: project.data.location,
     image,
     imageAlt: assignedCover?.alt || project.data.coverAlt || project.data.images[0]?.alt || `${project.data.title} project image`,
   });

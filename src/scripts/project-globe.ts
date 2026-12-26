@@ -13,9 +13,35 @@ type GlobeProject = {
 };
 
 type Point = { x: number; y: number; z: number };
+type GeoPoint = [number, number];
 
 const TAU = Math.PI * 2;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+
+// Low resolution geographic silhouettes keep the globe lightweight while giving
+// the blueprint sphere recognizable land masses. Coordinates are [latitude, longitude].
+const landmasses: GeoPoint[][] = [
+  [[72,-168],[67,-140],[58,-130],[54,-125],[48,-124],[42,-117],[32,-112],[24,-108],[18,-99],[20,-90],[27,-81],[32,-80],[38,-74],[45,-65],[52,-56],[60,-62],[66,-60],[72,-82],[76,-102],[72,-120]],
+  [[60,-48],[52,-56],[47,-52],[50,-45],[58,-42],[64,-45]],
+  [[12,-81],[8,-77],[2,-78],[-5,-81],[-12,-77],[-20,-70],[-28,-71],[-38,-66],[-52,-70],[-55,-64],[-48,-54],[-38,-49],[-22,-41],[-8,-35],[2,-45],[7,-53],[11,-62]],
+  [[72,-12],[71,8],[68,24],[64,40],[66,58],[62,72],[58,82],[54,96],[50,118],[45,132],[40,142],[34,135],[28,122],[20,112],[12,108],[8,102],[10,94],[18,88],[22,78],[26,68],[30,58],[34,48],[38,40],[42,30],[46,20],[48,12],[53,5],[58,-4],[64,-10]],
+  [[36,-9],[33,2],[30,10],[25,16],[20,25],[14,32],[8,42],[2,44],[-5,40],[-12,41],[-18,36],[-25,32],[-34,24],[-35,18],[-28,14],[-18,12],[-4,9],[5,2],[12,-4],[20,-10],[28,-12]],
+  [[-11,112],[-17,115],[-22,120],[-25,128],[-32,133],[-35,140],[-31,149],[-24,153],[-17,146],[-12,135],[-10,124]],
+  [[-1,130],[-5,140],[-7,151],[-4,154],[0,146],[1,137]],
+  [[-10,48],[-17,44],[-25,43],[-26,48],[-17,51],[-11,50]],
+];
+
+function containsGeoPoint(latitude: number, longitude: number, polygon: GeoPoint[]) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
+    const [yi, xi] = polygon[i];
+    const [yj, xj] = polygon[j];
+    const crosses = (yi > latitude) !== (yj > latitude) &&
+      longitude < ((xj - xi) * (latitude - yi)) / ((yj - yi) || Number.EPSILON) + xi;
+    if (crosses) inside = !inside;
+  }
+  return inside;
+}
 
 function initGlobe(root: HTMLElement) {
   const canvas = root.querySelector<HTMLCanvasElement>('[data-globe-canvas]');
@@ -25,6 +51,12 @@ function initGlobe(root: HTMLElement) {
   const locatedProjects = projects.filter((project) => project.location &&
     Number.isFinite(project.location.latitude) && Math.abs(project.location.latitude) <= 90 &&
     Number.isFinite(project.location.longitude) && Math.abs(project.location.longitude) <= 180);
+  const landDots: GeoPoint[] = [];
+  for (let latitude = -57; latitude <= 78; latitude += 3) {
+    for (let longitude = -180; longitude <= 180; longitude += 3) {
+      if (landmasses.some((polygon) => containsGeoPoint(latitude, longitude, polygon))) landDots.push([latitude, longitude]);
+    }
+  }
   if (!canvas || !stage || !pinLayer) return;
   const context = canvas.getContext('2d');
   if (!context) {
@@ -113,13 +145,13 @@ function initGlobe(root: HTMLElement) {
       const button = markers.get(project.id);
       if (!button || !project.location) continue;
       const point = projectPoint(project.location.latitude, project.location.longitude);
-      const visible = point.z > -0.12 && (activeFilter === 'all' || project.categories.includes(activeFilter));
+      const visible = point.z > 0.015 && (activeFilter === 'all' || project.categories.includes(activeFilter));
       button.hidden = !visible;
+      button.classList.toggle('is-active', project.id === selectedId || project.id === hoverId);
       if (visible) {
         button.style.left = `${width / 2 + point.x * radius}px`;
         button.style.top = `${height / 2 - point.y * radius}px`;
         button.style.zIndex = String(Math.round((point.z + 1) * 10));
-        button.classList.toggle('is-backside', point.z <= 0.015);
       }
     }
   };
@@ -142,8 +174,8 @@ function initGlobe(root: HTMLElement) {
     const cx = width / 2;
     const cy = height / 2;
     const glow = context.createRadialGradient(cx - radius * .23, cy - radius * .36, radius * .06, cx, cy, radius * 1.15);
-    glow.addColorStop(0, 'rgba(33,49,78,.97)');
-    glow.addColorStop(.66, 'rgba(15,31,49,.99)');
+    glow.addColorStop(0, 'rgba(40,66,91,.98)');
+    glow.addColorStop(.66, 'rgba(20,43,64,.99)');
     glow.addColorStop(1, 'rgba(5,12,22,.98)');
     context.save();
     context.beginPath();
@@ -162,6 +194,19 @@ function initGlobe(root: HTMLElement) {
       const points: Point[] = [];
       for (let latitude = -90; latitude <= 90; latitude += 3) points.push(projectPoint(latitude, longitude));
       drawCurve(points, longitude === 0 ? .2 : .12, longitude === 0 ? '#65bebb' : '#7890a6', .7);
+    }
+
+    // Muted land silhouettes follow the same sphere transform as the grid and pins.
+    context.fillStyle = 'rgba(93,153,157,.47)';
+    for (const [latitude, longitude] of landDots) {
+      const point = projectPoint(latitude, longitude);
+      if (point.z <= .015) continue;
+      const x = cx + point.x * radius;
+      const y = cy - point.y * radius;
+      const size = Math.max(1.25, radius * .0085 * Math.sqrt(point.z));
+      context.beginPath();
+      context.arc(x, y, size, 0, TAU);
+      context.fill();
     }
 
     context.restore();
@@ -207,18 +252,6 @@ function initGlobe(root: HTMLElement) {
     }
     context.shadowBlur = 0;
 
-    for (const project of locatedProjects) {
-      if (!project.location || (activeFilter !== 'all' && !project.categories.includes(activeFilter))) continue;
-      const point = projectPoint(project.location.latitude, project.location.longitude);
-      if (point.z <= .015) continue;
-      const x = cx + point.x * radius;
-      const y = cy - point.y * radius;
-      const active = project.id === selectedId || project.id === hoverId;
-      const pulse = reducedMotion.matches ? 1 : .78 + Math.sin(time * .003) * .15;
-      context.beginPath(); context.arc(x, y, active ? 10 : 7 * pulse, 0, TAU);
-      context.strokeStyle = 'rgba(244,105,92,.67)'; context.lineWidth = 1; context.stroke();
-      context.beginPath(); context.arc(x, y, active ? 4 : 3, 0, TAU); context.fillStyle = '#f47567'; context.fill();
-    }
     updatePins();
     frame = requestAnimationFrame(draw);
   };
@@ -277,7 +310,9 @@ function initGlobe(root: HTMLElement) {
     button.addEventListener('blur', () => {
       if (!selectedId && !postcardHovered) { hoverId = ''; if (postcard) postcard.hidden = true; }
     });
-    button.addEventListener('click', () => showProject(project, true));
+    button.addEventListener('click', () => {
+      if (project.href) window.location.assign(project.href);
+    });
     markers.set(project.id, button); pinLayer.append(button);
   }
 

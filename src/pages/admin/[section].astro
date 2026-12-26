@@ -56,6 +56,9 @@ const editorType = Astro.params.section === 'projects'
                   <label>Project date<input name="date" type="date" required /></label>
                   <label>Start date<input name="startDate" type="date" /></label>
                   <label>Completion date<input name="completionDate" type="date" /></label>
+                  <label>Latitude<input name="latitude" type="number" min="-90" max="90" step="any" placeholder="e.g. 37.7749" /></label>
+                  <label>Longitude<input name="longitude" type="number" min="-180" max="180" step="any" placeholder="e.g. -122.4194" /></label>
+                  <p class="field-full">Optional confirmed project coordinates. Leave both blank to omit this project from the globe.</p>
                   <label class="field-full">Overview<textarea name="overview" rows="3"></textarea></label>
                   <label>Legacy cover image URL<input name="coverImage" type="url" placeholder="Existing URL fallback" /><small>Kept for older content; new images can use the Media Library field.</small></label>
                   <label>Cover image alt text<input name="coverAlt" maxlength="240" /></label>
@@ -332,6 +335,9 @@ const editorType = Astro.params.section === 'projects'
       set('technologies', Array.isArray(item.data.technologies) ? item.data.technologies.join(', ') : '');
       set('startDate', dateField(item.data.startDate));
       set('completionDate', dateField(item.data.completionDate));
+      const location = typeof item.data.location === 'object' && item.data.location ? item.data.location as Record<string, unknown> : {};
+      set('latitude', String(location.latitude ?? ''));
+      set('longitude', String(location.longitude ?? ''));
       set('images', Array.isArray(item.data.images) ? item.data.images.map((image) => typeof image === 'object' && image && 'src' in image ? image.src : '').join('\n') : '');
       const links = typeof item.data.links === 'object' && item.data.links ? item.data.links as Record<string, unknown> : {};
       for (const key of ['github', 'documentation', 'video', 'external']) set(key, String(links[key] ?? ''));
@@ -379,6 +385,9 @@ const editorType = Astro.params.section === 'projects'
         technologies: read('technologies').split(',').map((item) => item.trim()).filter(Boolean),
         startDate: optionalDate('startDate'),
         completionDate: optionalDate('completionDate'),
+        location: read('latitude') && read('longitude')
+          ? { latitude: Number(read('latitude')), longitude: Number(read('longitude')) }
+          : undefined,
         images,
         links: {
           github: read('github') || undefined,

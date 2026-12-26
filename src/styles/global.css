@@ -557,7 +557,7 @@ section{
 .atlas-profile-column{width:100%;max-width:470px;justify-self:center}
 .atlas-portrait{width:100%;max-width:430px;aspect-ratio:4/5;justify-self:center;overflow:hidden;border:10px solid rgba(238,243,248,.94);border-radius:16px;background:linear-gradient(145deg,#13243a,#091421);box-shadow:0 24px 65px rgba(2,8,18,.34),0 0 0 1px rgba(145,164,184,.16)}
 .atlas-portrait>img{width:100%;height:100%;object-fit:cover;border-radius:7px}
-.atlas-portrait--image{width:min(78%, 320px);max-width:320px;aspect-ratio:4/3;overflow:visible;justify-self:start;margin-left:clamp(18px,4vw,54px);border:8px solid rgba(238,236,230,.96);border-bottom-width:34px;border-radius:3px;background:#e8e6df;box-shadow:1px 2px 2px rgba(0,0,0,.16),8px 18px 38px rgba(2,8,18,.38),-1px 0 0 rgba(255,255,255,.7) inset;transform:rotate(-2.25deg);transform-origin:50% 85%;transition:transform var(--duration-card) var(--ease-out),box-shadow var(--duration-card)}
+.atlas-portrait--image{width:min(82%, 360px);max-width:360px;aspect-ratio:4/3;overflow:visible;justify-self:start;margin-left:clamp(18px,4vw,54px);border:8px solid rgba(238,236,230,.96);border-bottom-width:34px;border-radius:3px;background:#e8e6df;box-shadow:1px 2px 2px rgba(0,0,0,.16),8px 18px 38px rgba(2,8,18,.38),-1px 0 0 rgba(255,255,255,.7) inset;transform:rotate(-2.25deg);transform-origin:50% 85%;transition:transform var(--duration-card) var(--ease-out),box-shadow var(--duration-card)}
 .atlas-portrait--image:before{content:"";position:absolute;z-index:3;left:50%;top:-12px;width:68px;height:20px;transform:translateX(-50%) rotate(2deg);background:rgba(210,194,156,.72);box-shadow:0 1px 2px rgba(0,0,0,.12);clip-path:polygon(3% 8%,96% 0,100% 88%,1% 100%)}
 .atlas-portrait--image:after{content:"";position:absolute;z-index:2;inset:0;pointer-events:none;border-radius:1px;opacity:.16;mix-blend-mode:screen;background-image:radial-gradient(circle at 20% 30%,rgba(255,255,255,.7) 0 1px,transparent 1.5px),radial-gradient(circle at 70% 60%,rgba(0,0,0,.5) 0 1px,transparent 1.5px);background-size:4px 4px,5px 5px}
 .atlas-portrait--image>img{position:absolute;left:8px;top:8px;width:calc(100% - 16px);height:calc(100% - 42px);object-fit:cover;border-radius:1px;filter:saturate(.82) contrast(.96) brightness(.98);box-shadow:0 0 0 1px rgba(24,28,33,.12)}
@@ -579,12 +579,15 @@ section{
 .globe-heading p{margin:0;color:#d5dce6}.globe-status{display:flex;align-items:center;gap:7px}.globe-status i{width:6px;height:6px;border-radius:50%;background:#65bebb;box-shadow:0 0 10px rgba(101,190,187,.5)}
 .globe-stage{position:relative;aspect-ratio:1.2;min-height:360px;max-height:620px;overflow:hidden;touch-action:pan-y;cursor:grab;user-select:none}
 .globe-stage:active{cursor:grabbing}.globe-canvas{position:absolute;inset:0;width:100%;height:100%}
-.globe-pin-layer{position:absolute;inset:0;pointer-events:none}
-.globe-pin{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:50%;background:transparent;pointer-events:auto;cursor:pointer}
-.globe-pin span{width:9px;height:9px;border:2px solid #ffb0a5;border-radius:50%;background:#ef7064;box-shadow:0 0 0 5px rgba(239,112,100,.17),0 0 14px rgba(239,112,100,.8);animation:globe-pin-pulse 2.3s ease-in-out infinite}
-.globe-pin.is-backside{opacity:.34}.globe-pin:focus-visible{outline:1px solid #f49a86;outline-offset:1px}
-@keyframes globe-pin-pulse{50%{box-shadow:0 0 0 8px rgba(239,112,100,.08),0 0 18px rgba(239,112,100,.9)}}
-.globe-center-label{position:absolute;left:50%;top:50%;display:grid;gap:7px;transform:translate(-50%,-50%);text-align:center;pointer-events:none;text-shadow:0 2px 18px #07101a}
+.globe-pin-layer{position:absolute;z-index:5;inset:0;pointer-events:none}
+.globe-pin{position:absolute;transform:translate(-50%,-100%);display:grid;place-items:end center;width:38px;height:42px;padding:0;border:0;border-radius:50%;background:transparent;pointer-events:auto;cursor:pointer;transition:filter .18s ease;touch-action:manipulation}
+.globe-pin span{position:relative;display:block;width:20px;height:24px;transform-origin:50% 100%;clip-path:polygon(50% 100%,5% 38%,7% 25%,15% 11%,31% 3%,50% 0,69% 3%,85% 11%,93% 25%,95% 38%);background:linear-gradient(145deg,#ff8e7b,#ca3e4c 72%);filter:drop-shadow(0 2px 3px rgba(0,0,0,.48));transition:transform .18s ease,filter .18s ease}
+.globe-pin span:after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;border:1px solid rgba(255,225,218,.72);border-radius:50%;background:#182b3a;transform:translate(-50%,-50%)}
+.globe-pin:hover,.globe-pin:focus-visible,.globe-pin.is-active{z-index:30!important;filter:brightness(1.18)}
+.globe-pin:hover span,.globe-pin:focus-visible span,.globe-pin.is-active span{transform:scale(1.2);filter:drop-shadow(0 2px 6px rgba(0,0,0,.5)) drop-shadow(0 0 5px rgba(239,105,102,.7))}
+.globe-pin:focus-visible{outline:1px solid #f49a86;outline-offset:-1px;border-radius:50%}
+.globe-pin[hidden]{display:none}
+.globe-center-label{position:absolute;z-index:4;left:50%;top:50%;display:grid;gap:7px;transform:translate(-50%,-50%);text-align:center;pointer-events:none;text-shadow:0 2px 18px #07101a}
 .globe-center-label strong{color:#e0e5ed;font:500 clamp(.68rem,1.15vw,.95rem) var(--mono);letter-spacing:.08em;white-space:nowrap}
 .globe-center-label i{color:var(--orange);font-style:normal}.globe-center-label span{color:rgba(190,204,219,.47);font:.48rem var(--mono);letter-spacing:.14em}
 .globe-coordinate-readout{position:absolute;right:18px;bottom:17px;color:rgba(190,204,219,.45);font:.49rem var(--mono);letter-spacing:.09em;pointer-events:none}
@@ -608,7 +611,7 @@ section{
   .atlas-hero-heading .home-name{margin-top:10px;font-size:.64rem}
   .atlas-hero-stage{grid-template-columns:1fr;gap:15px}
   .atlas-portrait{width:min(72vw,290px);max-width:290px;aspect-ratio:4/4.5}
-  .atlas-portrait--image{width:min(68vw,240px);max-width:240px;aspect-ratio:4/3;margin:8px auto 20px;justify-self:center}
+  .atlas-portrait--image{width:min(76vw,270px);max-width:270px;aspect-ratio:4/3;margin:8px auto 20px;justify-self:center}
   .project-globe{border-radius:12px}
   .globe-stage{min-height:300px;aspect-ratio:1.05}
   .globe-heading{top:13px;left:13px;right:13px}.globe-heading .eyebrow,.globe-heading p,.globe-status{font-size:.48rem}

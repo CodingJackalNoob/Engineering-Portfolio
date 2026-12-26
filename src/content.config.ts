@@ -39,6 +39,10 @@ const projects = defineCollection({
     }).default({}),
     startDate: z.coerce.date().optional(),
     completionDate: z.coerce.date().optional(),
+    location: z.object({
+      latitude: z.number().min(-90).max(90),
+      longitude: z.number().min(-180).max(180),
+    }).optional(),
     designProcess: z.string().optional(),
     hardware: z.string().optional(),
     software: z.string().optional(),

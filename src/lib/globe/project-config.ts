@@ -14,6 +14,7 @@ export type GlobeProjectSource = {
   technologies: string[];
   image?: string;
   imageAlt?: string;
+  location?: { latitude: number; longitude: number };
 };
 
 export function toGlobeProject(project: GlobeProjectSource) {
@@ -33,7 +34,7 @@ export function toGlobeProject(project: GlobeProjectSource) {
     image: project.image ?? '',
     imageAlt: project.imageAlt ?? `${project.title} project image`,
     categories: [...categories],
-    location: projectGlobeLocations[project.slug] ?? null,
+    location: project.location ?? projectGlobeLocations[project.slug] ?? null,
     href: `/projects/${project.slug}/`,
   };
 }
