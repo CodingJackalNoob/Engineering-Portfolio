@@ -1,55 +1,8 @@
 import * as THREE from 'three';
-
-/** What the voice panel shows at a moment in the demo. */
-export type VoiceState = {
-  phrase: string;
-  from: string;
-  to: string;
-  /** Loudness 0..1, share of the phrase recognised 0..1, share of the move done 0..1. */
-  level: number;
-  heard: number;
-  moved: number;
-};
-
-export type TourModel = {
-  root: THREE.Object3D;
-  /** Optional motion demo. `strength` blends from rest (0) to running (1). */
-  animate?: (seconds: number, strength: number) => VoiceState;
-};
-
-const PAPER = 0xf4f1ea;
-const INK = 0x1b1b1d;
-const ORANGE = 0xff4d00;
-const STEEL = 0x9a9ca0;
+import { createKit, ease, INK, ORANGE, PAPER, STEEL, type TourModel, type VoiceState } from './kit';
 
 export function buildWizardChess(): TourModel {
-  const root = new THREE.Group();
-  const edgeMaterial = new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.45 });
-
-  const materials = new Map<number, THREE.MeshStandardMaterial>();
-  const materialFor = (color: number) => {
-    let material = materials.get(color);
-    if (!material) { material = new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.08 }); materials.set(color, material); }
-    return material;
-  };
-
-  const mesh = (parent: THREE.Object3D, geometry: THREE.BufferGeometry, color: number, position: [number, number, number], outline = true) => {
-    const item = new THREE.Mesh(geometry, materialFor(color));
-    item.position.set(...position);
-    if (outline) item.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 30), edgeMaterial));
-    parent.add(item);
-    return item;
-  };
-  const box = (parent: THREE.Object3D, size: [number, number, number], color: number, position: [number, number, number]) =>
-    mesh(parent, new THREE.BoxGeometry(...size), color, position);
-  const cylinder = (parent: THREE.Object3D, radius: number, height: number, color: number, position: [number, number, number]) =>
-    mesh(parent, new THREE.CylinderGeometry(radius, radius, height, 28), color, position);
-  const part = (name: string) => {
-    const group = new THREE.Group();
-    group.name = name;
-    root.add(group);
-    return group;
-  };
+  const { root, materialFor, mesh, box, cylinder, part } = createKit();
   const square = (file: number, rank: number): [number, number] => [file - 3.5, rank - 3.5];
 
   const board = part('board');
@@ -183,12 +136,11 @@ export function buildWizardChess(): TourModel {
   const DRAG = 2.1;
   const RELEASE = 0.55;
   const MOVE = LISTEN + APPROACH + GRIP + DRAG + RELEASE;
-  const ease = (t: number) => THREE.MathUtils.smootherstep(t, 0, 1);
   const carriageAt = new THREE.Vector2();
   const pieceAt = new THREE.Vector2();
   const voice: VoiceState = { phrase: script[0].phrase, from: script[0].from, to: script[0].to, level: 0, heard: 0, moved: 0 };
 
-  const animate = (seconds: number, strength: number) => {
+  const speak = (seconds: number, strength: number) => {
     const index = Math.floor(seconds / MOVE) % script.length;
     const time = seconds % MOVE;
     const move = script[index];
@@ -229,7 +181,7 @@ export function buildWizardChess(): TourModel {
     voice.moved = travel;
     return voice;
   };
-  animate(0, 0);
+  speak(0, 0);
 
-  return { root, animate };
+  return { root, demos: { voice: speak } };
 }

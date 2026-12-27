@@ -55,7 +55,7 @@ Always provide a meaningful `alt` text. Missing cover images are handled with a 
 
 ## 3D scroll walkthroughs
 
-A project gets a scroll-driven walkthrough when `src/lib/tours/index.ts` has an entry for its slug. Each step names the parts to highlight, a camera direction, and optional exploded offsets. `model` is either `procedural:<name>` (built in code under `src/scripts/tour/`) or a `.glb` URL under `public/models/`, whose object names are the part ids. The Wizard Chess model is an illustrative placeholder, not build CAD. The first project with a tour is also featured on `/projects/`.
+A project gets a scroll-driven walkthrough when `src/lib/tours/index.ts` has an entry for its slug. Each step names the parts to highlight, a camera direction, and optional exploded offsets. `model` is either `procedural:<name>` (built in code under `src/scripts/tour/`) or a `.glb` URL under `public/models/`, whose object names are the part ids. The Wizard Chess model is an illustrative placeholder, not build CAD. The blimp's frame is rebuilt from its Onshape sketch dimensions; its balloon, propellers and electronics are illustrative. `src/scripts/tour/kit.ts` holds the shared building helpers. The first project with a tour is also featured on `/projects/`.
 
 ## Publishing a blog post
 

@@ -86,8 +86,11 @@ document.addEventListener('click', (event) => {
     const section = dot.closest<HTMLElement>('[data-tour]')!;
     const count = section.querySelectorAll('[data-tour-dot]').length;
     const top = section.getBoundingClientRect().top + window.scrollY + tourTravel(section) * (Number(dot.dataset.tourDot) / (count - 1));
-    if (lenis) lenis.scrollTo(top, { duration: 1.2 });
-    else window.scrollTo({ top });
+    if (lenis) {
+      // The walkthrough lengthens the page when it starts; without this the jump stops at the old end.
+      lenis.resize();
+      lenis.scrollTo(top, { duration: 1.2 });
+    } else window.scrollTo({ top });
     return;
   }
 

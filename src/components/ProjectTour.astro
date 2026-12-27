@@ -1,5 +1,6 @@
 ---
 import type { Tour } from '../lib/tours';
+import { targets } from '../lib/tours/targets';
 
 interface Props {
   tour: Tour;
@@ -21,11 +22,21 @@ const { tour, title, href } = Astro.props;
           <span class="mono">{String(index + 1).padStart(2, '0')} / {String(tour.steps.length).padStart(2, '0')}</span>
           <h2>{step.title}</h2>
           <p>{step.body}</p>
-          {step.animate && (
-            <div class="voice" data-voice aria-hidden="true">
+          {step.animate === 'voice' && (
+            <div class="voice" data-demo="voice" aria-hidden="true">
               <div class="voice-bars" data-voice-bars>{Array.from({ length: 28 }, (_, bar) => <i style={`transform:scaleY(${(0.1 + 0.6 * Math.sin((bar / 27) * Math.PI) * Math.abs(Math.sin(bar * 1.9))).toFixed(2)})`}></i>)}</div>
               <p class="voice-phrase" data-voice-phrase><span class="is-heard">Knight</span><span class="is-heard">to</span><span class="is-heard">f3</span></p>
               <div class="voice-move"><b data-voice-square>g1</b><span><i data-voice-track></i></span><b data-voice-square>f3</b></div>
+            </div>
+          )}
+          {step.animate === 'vision' && (
+            <div class="vision is-found is-centred" data-demo="vision" aria-hidden="true">
+              <div class="vision-view">
+                <div class="vision-target" data-vision-target>
+                  {Object.entries(targets).map(([name, target], art) => <span data-vision-art={name} hidden={art > 0}><svg viewBox="0 0 10 10" set:html={target.art} /></span>)}
+                </div>
+              </div>
+              <p class="vision-read"><b data-vision-label>{targets.tag.label}</b><span data-vision-status>Centred</span></p>
             </div>
           )}
         </li>

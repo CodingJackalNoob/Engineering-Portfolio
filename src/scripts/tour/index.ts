@@ -1,9 +1,12 @@
 import * as THREE from 'three';
-import type { Tour, Vec3 } from '../../lib/tours';
+import type { Demo, Tour, Vec3 } from '../../lib/tours';
 import { tourTravel } from '../../lib/tours/scroll';
-import { buildWizardChess, type TourModel, type VoiceState } from './wizard-chess';
+import { targets } from '../../lib/tours/targets';
+import { buildBlimp } from './blimp';
+import type { TourModel, VisionState, VoiceState } from './kit';
+import { buildWizardChess } from './wizard-chess';
 
-const builders: Record<string, () => TourModel> = { 'wizard-chess': buildWizardChess };
+const builders: Record<string, () => TourModel> = { 'wizard-chess': buildWizardChess, blimp: buildBlimp };
 
 async function loadModel(source: string): Promise<TourModel> {
   if (source.startsWith('procedural:')) {
@@ -45,6 +48,28 @@ function bindVoicePanel(panel: HTMLElement) {
     for (let index = 0; index < words.length; index += 1) words[index].classList.toggle('is-heard', voice.heard > (index + 0.6) / words.length);
     panel.classList.toggle('is-parsed', voice.heard >= 1);
     track.style.transform = `scaleX(${voice.moved.toFixed(3)})`;
+  };
+}
+
+/** Drives the camera picture beside the model. */
+function bindVisionPanel(panel: HTMLElement) {
+  const frame = panel.querySelector<HTMLElement>('[data-vision-target]')!;
+  const art = panel.querySelectorAll<HTMLElement>('[data-vision-art]');
+  const label = panel.querySelector<HTMLElement>('[data-vision-label]')!;
+  const status = panel.querySelector<HTMLElement>('[data-vision-status]')!;
+  let shown = '';
+  return (vision: VisionState) => {
+    if (shown !== vision.target) {
+      shown = vision.target;
+      art.forEach((item) => { item.hidden = item.dataset.visionArt !== shown; });
+      label.textContent = targets[vision.target].label;
+    }
+    frame.style.transform = `translateX(${(vision.x * 100).toFixed(2)}cqw)`;
+    frame.style.opacity = vision.shown.toFixed(3);
+    panel.classList.toggle('is-found', vision.found > 0.5);
+    panel.classList.toggle('is-centred', vision.centred);
+    const words = vision.found <= 0.5 ? 'Looking' : vision.centred ? 'Centred' : 'Turning to follow';
+    if (status.textContent !== words) status.textContent = words;
   };
 }
 
@@ -100,7 +125,8 @@ export async function mountTour(section: HTMLElement, signal: AbortSignal) {
   const shots = tour.steps.map((step, index) => {
     const framed = new THREE.Box3();
     for (const part of parts) {
-      if (step.focus.length && !step.focus.includes(part.id)) continue;
+      const framing = step.frame ?? step.focus;
+      if (framing.length && !framing.includes(part.id)) continue;
       framed.union(part.bounds.clone().translate(new THREE.Vector3(...offsetOf(index, part.id))));
     }
     if (framed.isEmpty()) framed.copy(whole);
@@ -131,8 +157,6 @@ export async function mountTour(section: HTMLElement, signal: AbortSignal) {
   let active = -1;
   let frame = 0;
   let last = 0;
-  let clock = 0;
-  let strength = 0;
   const target = new THREE.Vector3();
   const direction = new THREE.Vector3();
   const next = new THREE.Vector3();
@@ -143,8 +167,15 @@ export async function mountTour(section: HTMLElement, signal: AbortSignal) {
     if (event.pointerType !== 'mouse') return;
     pointer.set((event.clientX / window.innerWidth) * 2 - 1, (event.clientY / window.innerHeight) * 2 - 1);
   }, { signal, passive: true });
-  const panel = section.querySelector<HTMLElement>('[data-voice]');
-  const showVoice = panel && bindVoicePanel(panel);
+  const panelFor = (demo: Demo) => section.querySelector<HTMLElement>(`[data-demo="${demo}"]`);
+  const voicePanel = panelFor('voice');
+  const visionPanel = panelFor('vision');
+  const showVoice = voicePanel && bindVoicePanel(voicePanel);
+  const showVision = visionPanel && bindVisionPanel(visionPanel);
+  // Each demo keeps its own clock, so one can fade out while another starts.
+  const demos = (['voice', 'vision', 'motors'] as const)
+    .filter((name) => model.demos?.[name])
+    .map((name) => ({ name, clock: 0, strength: 0 }));
 
   const scrollProgress = () => {
     return THREE.MathUtils.clamp(-section.getBoundingClientRect().top / tourTravel(section), 0, 1);
@@ -186,16 +217,26 @@ export async function mountTour(section: HTMLElement, signal: AbortSignal) {
         const opacity = part.opacity * material.userData.baseOpacity;
         material.opacity = opacity;
         // Solid parts render in the opaque pass; sorting them as glass made faces flicker.
-        material.transparent = opacity < 1;
+        const transparent = opacity < 1;
+        // Solid materials get a shader that ignores opacity, so switching needs the other one.
+        if (material.transparent !== transparent) material.needsUpdate = true;
+        material.transparent = transparent;
         material.depthWrite = opacity > 0.5;
       }
     }
 
-    const running = tour.steps[current].animate && !reduced.matches ? 1 : 0;
-    strength = THREE.MathUtils.damp(strength, running, 5, dt);
-    clock = strength > 0.01 ? clock + dt : 0;
-    const voice = model.animate?.(clock, strength);
-    if (voice && running) showVoice?.(voice, clock);
+    for (const demo of demos) {
+      const running = tour.steps[current].animate === demo.name && !reduced.matches;
+      demo.strength = THREE.MathUtils.damp(demo.strength, running ? 1 : 0, 5, dt);
+      demo.clock = demo.strength > 0.01 ? demo.clock + dt : 0;
+      if (demo.name === 'voice') {
+        const voice = model.demos!.voice!(demo.clock, demo.strength);
+        if (running) showVoice?.(voice, demo.clock);
+      } else if (demo.name === 'vision') {
+        const vision = model.demos!.vision!(demo.clock, demo.strength);
+        if (running) showVision?.(vision);
+      } else model.demos!.motors!(demo.clock, demo.strength);
+    }
 
     target.lerpVectors(shots[from].target, shots[to].target, blend);
     direction.lerpVectors(shots[from].direction, shots[to].direction, blend).normalize();
@@ -213,7 +254,13 @@ export async function mountTour(section: HTMLElement, signal: AbortSignal) {
   };
 
   // Compile up front so the first scroll doesn't stutter.
-  renderer.compile(scene, camera);
+  for (const transparent of [true, false]) {
+    for (const material of parts.flatMap((part) => part.materials)) {
+      material.transparent = transparent;
+      material.needsUpdate = true;
+    }
+    renderer.compile(scene, camera);
+  }
   const visibility = new IntersectionObserver(([entry]) => {
     cancelAnimationFrame(frame);
     frame = 0;

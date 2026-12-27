@@ -28,8 +28,9 @@ const localPortrait = ['jai-portrait.jpg', 'jai-portrait.webp'].find((name) => e
 const portraitSrc = about?.profilePhoto || (localPortrait ? `/images/about/${localPortrait}` : undefined);
 const portraitAlt = about?.profilePhotoAlt || 'Portrait of Jai';
 const projects = (await getPublicProjects()).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+// Current work first, then finished projects marked as featured.
 const inProgressProjects = projects.filter((project) => project.data.status === 'In Progress');
-const projectCards = (inProgressProjects.length ? inProgressProjects : projects.filter((project) => project.data.featured)).slice(0, 3);
+const projectCards = [...inProgressProjects, ...projects.filter((project) => project.data.featured && !inProgressProjects.includes(project))].slice(0, 3);
 const [featured, ...otherCards] = projectCards;
 const featuredSlug = featured ? featured.data.slug ?? featured.id : '';
 const featuredTour = tours[featuredSlug];

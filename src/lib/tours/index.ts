@@ -4,19 +4,24 @@
  */
 export type Vec3 = [number, number, number];
 
+/** Motion demos a model can run. `voice` and `vision` also have a panel in the step's card. */
+export type Demo = 'voice' | 'vision' | 'motors';
+
 export type TourStep = {
   title: string;
   body: string;
   /** Part ids to frame and highlight. Empty frames the whole model. */
   focus: string[];
+  /** Part ids to frame, when that differs from what is highlighted. */
+  frame?: string[];
   /** Camera direction, from the target towards the camera. */
   view: Vec3;
   /** Offsets from the assembled position, per part id. */
   explode?: Record<string, Vec3>;
   /** Framing distance multiplier (smaller is closer). */
   zoom?: number;
-  /** Run the model's motion demo, and its voice panel, while this step is active. */
-  animate?: boolean;
+  /** Motion demo to run while this step is active. */
+  animate?: Demo;
 };
 
 export type Tour = {
@@ -31,6 +36,8 @@ export type Tour = {
   steps: TourStep[];
 };
 
+// The balloon and its hooks out of the way.
+const aloft = { envelope: [0, 9, 0] as Vec3, hooks: [0, 9, 0] as Vec3 };
 const lifted = { pieces: [0, 4.6, 0] as Vec3, board: [0, 3.2, 0] as Vec3 };
 
 export const tours: Record<string, Tour> = {
@@ -54,7 +61,22 @@ export const tours: Record<string, Tour> = {
       { title: 'Belt-driven XY carriage', body: 'Lift the board and there is a plotter. Belts move a gantry along one axis and a carriage across it, so the magnet can reach any square.', focus: ['motion'], view: [0.45, 0.95, 0.8], explode: lifted, zoom: 0.9 },
       { title: 'Electromagnet', body: 'The carriage holds an electromagnet. Switched on, it picks up a piece through the board. Switched off, it lets go.', focus: ['electromagnet'], view: [0.8, 0.4, 0.75], explode: { ...lifted, electromagnet: [0, 1.1, 0] }, zoom: 1.7 },
       { title: 'Arduino Uno', body: 'An Arduino Uno runs the C++ firmware that drives the carriage and switches the magnet.', focus: ['controller'], view: [0.55, 0.9, 0.55], explode: { ...lifted, controller: [2.6, 0.5, 0] }, zoom: 1.5 },
-      { title: 'Say the move', body: 'Speak a move out loud. Speech recognition turns it into text, the text becomes two squares, and the magnet drags the piece from one to the other.', focus: [], view: [-0.6, 1.1, 0.8], explode: { board: [0, 3, 0], pieces: [0, 3, 0] }, animate: true, zoom: 1.08 },
+      { title: 'Say the move', body: 'Speak a move out loud. Speech recognition turns it into text, the text becomes two squares, and the magnet drags the piece from one to the other.', focus: [], view: [-0.6, 1.1, 0.8], explode: { board: [0, 3, 0], pieces: [0, 3, 0] }, animate: 'voice', zoom: 1.08 },
+    ],
+  },
+  blimp: {
+    model: 'procedural:blimp',
+    poster: '/images/projects/blimp/model.webp',
+    parts: ['envelope', 'hooks', 'frame', 'motors', 'board', 'camera'],
+    note: 'Frame rebuilt from the CAD dimensions. Balloon, propellers and electronics are illustrative.',
+    steps: [
+      { title: 'A blimp that flies itself', body: 'A mylar balloon does the lifting, so the frame underneath only has to steer. Scroll to take it apart.', focus: [], view: [0.75, 0.12, 1], zoom: 1 },
+      { title: 'Hung on four hooks', body: 'Each top corner of the frame has a small eyelet. A hook goes through each hole and holds the frame to the balloon.', focus: ['hooks', 'frame'], frame: ['frame'], view: [0.7, 0.42, 0.9], zoom: 0.92 },
+      { title: 'An ultralight frame', body: 'The body is 42 by 77 mm, and most of it is open space. Thin rails do the work, and two flat arms carry the motors.', focus: ['frame'], view: [-0.6, 0.75, 0.9], explode: aloft, zoom: 1 },
+      { title: 'Four small motors', body: 'The pair at the tips pushes forward, and running one faster than the other turns the blimp. The upright pair handles height.', focus: ['motors'], view: [0.45, 0.5, 1], explode: { ...aloft, motors: [0, 0.8, 0] }, animate: 'motors', zoom: 0.95 },
+      { title: 'Custom PCB', body: 'A custom board powers the blimp. The electronics sit on four posts in the middle of the frame, low down where the weight keeps it level.', focus: ['board'], view: [0.7, 0.85, 0.6], explode: { ...aloft, board: [0, 4.2, 0] }, zoom: 1.35 },
+      { title: 'PiCam', body: 'The camera sits on the nose, tilted 30 degrees down so it sees what is ahead and below.', focus: ['camera'], view: [0.55, -0.1, 1], explode: { ...aloft, camera: [0, -0.4, 1.4] }, zoom: 1.7 },
+      { title: 'See it, follow it', body: 'The camera picks out AprilTags, hands and faces. The blimp turns until the target is in the middle of the picture.', focus: [], frame: ['camera'], view: [-0.62, 0.24, 1], animate: 'vision', zoom: 8 },
     ],
   },
 };
