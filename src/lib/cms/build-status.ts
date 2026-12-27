@@ -14,9 +14,13 @@ export type BuildStatus = { syncedAt: string | null; pending: string[] };
 
 /** Published records and settings that differ from what this deployment was built with. */
 export async function getBuildStatus(client: SupabaseClient): Promise<BuildStatus | null> {
-  const [content, settings] = await Promise.all([
+  const [content, settings, photos] = await Promise.all([
     client.from('cms_content').select('id,slug,updated_at').eq('publication_state', 'published'),
     client.from('cms_settings').select('key,updated_at').in('key', ['about', 'site']),
+    build
+      ? client.from('cms_activity').select('id').in('action', ['updated_media_assignments', 'replaced_media'])
+        .contains('details', { live: true }).gt('created_at', build.syncedAt).limit(1)
+      : null,
   ]);
   if (content.error || settings.error) return null;
 
@@ -29,6 +33,7 @@ export async function getBuildStatus(client: SupabaseClient): Promise<BuildStatu
       ...content.data.filter((row) => newer(row.updated_at, built.content[row.id]?.updatedAt)).map((row) => row.slug),
       ...Object.entries(built.content).filter(([id]) => !live.has(id)).map(([, item]) => `${item.slug} (removed)`),
       ...settings.data.filter((row) => newer(row.updated_at, built.settings[row.key])).map((row) => (row.key === 'about' ? 'About page' : 'Site settings')),
+      ...(photos?.data?.length ? ['Photos'] : []),
     ],
   };
 }

@@ -1,127 +1,118 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { getAdminSession } from '../../lib/admin/auth';
+import { getBuildStatus } from '../../lib/cms/build-status';
 import { createCmsClient } from '../../lib/cms/server';
-import { getBuildStatus, type BuildStatus } from '../../lib/cms/build-status';
 
 export const prerender = false;
 
 const session = await getAdminSession(Astro.request, Astro.cookies);
 if (!session.ok) return Astro.redirect('/admin/login/');
 
+type Activity = { action: string; content_type: string | null; content_slug: string | null; created_at: string };
 const client = createCmsClient();
-let metrics: { projects: number; articles: number; drafts: number; activity: Array<{ action: string; content_type: string | null; content_slug: string | null; created_at: string }> } | null = null;
-let cmsUnavailable = !client;
-let buildStatus: BuildStatus | null = null;
-if (client) {
-  const [projects, articles, drafts, activity] = await Promise.all([
-    client.from('cms_content').select('id', { count: 'exact', head: true }).eq('content_type', 'project').eq('publication_state', 'published'),
-    client.from('cms_content').select('id', { count: 'exact', head: true }).eq('content_type', 'article').eq('publication_state', 'published'),
-    client.from('cms_content').select('id', { count: 'exact', head: true }).eq('publication_state', 'draft'),
-    client.from('cms_activity').select('action,content_type,content_slug,created_at').order('created_at', { ascending: false }).limit(5),
-  ]);
-  cmsUnavailable = Boolean(projects.error || articles.error || drafts.error || activity.error);
-  if (!cmsUnavailable) {
-    buildStatus = await getBuildStatus(client);
-    metrics = {
-      projects: projects.count ?? 0,
-      articles: articles.count ?? 0,
-      drafts: drafts.count ?? 0,
-      activity: activity.data ?? [],
-    };
-  } else {
-    console.error('CMS dashboard overview could not load required data.');
+const [content, activity, build] = client ? await Promise.all([
+  client.from('cms_content').select('id,content_type,slug,publication_state,title:data->>title').order('updated_at', { ascending: false }).limit(8),
+  client.from('cms_activity').select('action,content_type,content_slug,created_at').order('created_at', { ascending: false }).limit(40),
+  getBuildStatus(client),
+]) : [];
+const failed = !client || content?.error || activity?.error;
+if (failed) console.error('Dashboard overview could not load:', content?.error?.message ?? activity?.error?.message ?? 'database access is not configured');
+
+const phrases: Record<string, string> = {
+  published: 'Published', created: 'Started', saved: 'Saved', deleted: 'Deleted', scheduled_publish: 'Published on schedule',
+  uploaded_media: 'Uploaded a photo', updated_media: 'Edited photo details', renamed_media: 'Renamed a photo', replaced_media: 'Replaced a photo',
+  published_media: 'Made photos public', deleted_media: 'Deleted photos', updated_media_assignments: 'Changed photos',
+  updated_about: 'Updated the About page', updated_site: 'Updated settings', rebuilt_site: 'Updated the live site',
+};
+const pages: Record<string, string> = { home: 'on the home page', about: 'on the About page' };
+const describe = (entry: Activity) => {
+  const phrase = phrases[entry.action] ?? entry.action.replaceAll('_', ' ');
+  if (entry.action === 'updated_media_assignments') {
+    const title = content?.data?.find((item) => item.id === entry.content_slug)?.title;
+    return `${phrase} ${pages[entry.content_slug ?? ''] ?? (title ? `in ${title}` : `in ${entry.content_type === 'article' ? 'an article' : 'a project'}`)}`;
   }
-}
+  return entry.content_slug ? `${phrase} ${entry.content_slug}` : phrase;
+};
+// Runs of the same change read as one line.
+const changes = ((activity?.data ?? []) as Activity[]).reduce<Array<{ text: string; at: string; count: number }>>((lines, entry) => {
+  const text = describe(entry);
+  const last = lines.at(-1);
+  if (last?.text === text) last.count += 1;
+  else lines.push({ text, at: entry.created_at, count: 1 });
+  return lines;
+}, []).slice(0, 7);
+const pending = build?.pending ?? [];
 ---
 
-<AdminLayout title="Dashboard" activeSection="dashboard">
-  <section class="admin-content">
-    <div class="admin-page-heading">
-      <div>
-        <p class="admin-kicker">YOUR WORK / AT A GLANCE</p>
-        <h1>Good to have you back.</h1>
-        <p class="admin-subtitle">A private workspace for the things you are building and documenting.</p>
-      </div>
-      <div class="admin-date"><span class="admin-live-dot"></span> PRIVATE SESSION</div>
+<AdminLayout title="Overview" activeSection="dashboard">
+  <div class="admin-head">
+    <h1>Overview</h1>
+    <div class="button-row">
+      <a class="button primary" href="/admin/media/">Add photos</a>
+      <a class="button" href="/admin/projects/?new">New project</a>
+      <a class="button" href="/admin/articles/?new">New article</a>
     </div>
+  </div>
 
-    {cmsUnavailable ? (
-      <section class="admin-setup-card">
-        <div class="admin-setup-copy">
-          <h2>Connect your content database.</h2>
-          <p>Run the Supabase CMS migration and configure the server-only service role key to load live content and activity.</p>
-        </div>
-      </section>
-    ) : (
-      <section class="admin-setup-card" data-sync>
-        <div class="admin-setup-copy">
-          <h2>{!buildStatus ? 'Could not check the public site.' : buildStatus.pending.length ? `${buildStatus.pending.length} ${buildStatus.pending.length === 1 ? 'change is' : 'changes are'} not on the public site yet.` : 'The public site is up to date.'}</h2>
+  {failed ? <p class="empty">The dashboard could not reach your content. Reload the page to try again.</p> : (
+    <>
+      <section class:list={['site-state', { 'is-waiting': pending.length }]} aria-label="Live site">
+        <div>
+          <h2>{!build ? 'Could not check the live site' : pending.length ? 'The live site is behind' : 'The live site is up to date'}</h2>
           <p>
-            {buildStatus?.pending.length ? `Waiting: ${buildStatus.pending.join(', ')}. ` : ''}
-            {buildStatus?.syncedAt ? <>Last built <time datetime={buildStatus.syncedAt} data-local-time>{new Date(buildStatus.syncedAt).toUTCString()}</time>.</> : 'This deployment was built without dashboard content.'}
-            {' '}Publishing rebuilds the site by itself, which usually takes a minute or two.
+            {pending.length > 0 && <>Waiting: {pending.join(', ')}. If you just published, give it a minute or two. </>}
+            {build?.syncedAt && <>Last updated <time datetime={build.syncedAt} data-local-time>{new Date(build.syncedAt).toUTCString()}</time>.</>}
           </p>
-          <p class="editor-message" role="status" aria-live="polite" data-sync-message></p>
+          <p class="message" role="status" data-sync-message></p>
         </div>
-        <button class="admin-primary-button" type="button" data-sync-button>Rebuild site now</button>
+        <button class="button" type="button" data-sync-button>Update site</button>
       </section>
-    )}
 
-    <div class="admin-section-heading">
-      <div><p class="admin-kicker">CONTENT OVERVIEW</p><h2>Portfolio records</h2></div>
-      <span class="admin-muted-label">Live counts activate with CMS data storage</span>
-    </div>
-    <div class="admin-metric-grid">
-      {[
-        ['Published projects', metrics?.projects],
-        ['Published articles', metrics?.articles],
-        ['Drafts', metrics?.drafts],
-        ['Recent updates', metrics?.activity.length],
-      ].map(([label, hint]) => (
-        <article class="admin-metric-card">
-          <span class="metric-label">{label}</span>
-        <span class:list={['metric-value', { 'metric-pending': metrics === null }]}>{metrics ? hint : '—'}</span>
-        <span class="metric-hint">{metrics ? (label === 'Recent updates' ? 'Saved or published changes' : 'Current database count') : 'Unavailable until the CMS migration and environment are configured'}</span>
-        </article>
-      ))}
-    </div>
-
-    <div class="admin-dashboard-grid">
-      <section class="admin-panel">
-        <div class="admin-section-heading"><div><p class="admin-kicker">QUICK ACTIONS</p><h2>Make something</h2></div></div>
-        <div class="admin-action-list">
-          <a class:list={['admin-action-card', { disabled: cmsUnavailable }]} href="/admin/projects/"><span class="admin-action-icon">＋</span><span><strong>New project</strong><small>Open the project editor</small></span><span class="admin-action-arrow">↗</span></a>
-          <a class:list={['admin-action-card', { disabled: cmsUnavailable }]} href="/admin/articles/"><span class="admin-action-icon">＋</span><span><strong>Write an article</strong><small>Open the engineering journal editor</small></span><span class="admin-action-arrow">↗</span></a>
-        </div>
-      </section>
-      <section class="admin-panel admin-activity-panel">
-        <div class="admin-section-heading"><div><p class="admin-kicker">PUBLISHING LOG</p><h2>Recent activity</h2></div></div>
-        {metrics?.activity.length ? <ul class="admin-activity-list">{metrics.activity.map((entry) => <li><span class="activity-dot" aria-hidden="true"></span><span><strong>{entry.action} {entry.content_type ?? 'site content'}</strong><small>{entry.content_slug ?? 'Portfolio update'} · {new Date(entry.created_at).toLocaleString()}</small></span></li>)}</ul> : <div class="admin-empty-state"><span class="admin-empty-orbit" aria-hidden="true">◌</span><p>{cmsUnavailable ? 'Activity is unavailable.' : 'No activity recorded yet.'}</p><small>{cmsUnavailable ? 'Check that the Supabase schema migration has been applied.' : 'Saved and published changes will appear here.'}</small></div>}
-      </section>
-    </div>
-  </section>
+      <div class="overview">
+        <section>
+          <h2>Recent work</h2>
+          {content?.data?.length ? (
+            <ul class="record-list compact">
+              {content.data.map((item) => (
+                <li>
+                  <h3><a href={`/admin/${item.content_type === 'project' ? 'projects' : 'articles'}/?edit=${item.id}`}>{item.title || item.slug}</a></h3>
+                  <p class:list={['status', { planning: item.publication_state !== 'published' }]}>{item.publication_state === 'published' ? 'Live' : item.publication_state === 'scheduled' ? 'Scheduled' : 'Draft'}</p>
+                </li>
+              ))}
+            </ul>
+          ) : <p class="empty">Nothing here yet. Start with a project.</p>}
+        </section>
+        <section>
+          <h2>Latest changes</h2>
+          {changes.length ? (
+            <ul class="change-list">
+              {changes.map((change) => <li><span>{change.text}{change.count > 1 && ` (${change.count} times)`}</span><time class="mono" datetime={change.at} data-local-time>{new Date(change.at).toUTCString()}</time></li>)}
+            </ul>
+          ) : <p class="empty">Changes you make show up here.</p>}
+        </section>
+      </div>
+    </>
+  )}
 </AdminLayout>
 
 <script>
+  import { say } from '../../scripts/admin/dom';
+  import { errorText, sendJson } from '../../scripts/admin/store';
+
   const button = document.querySelector<HTMLButtonElement>('[data-sync-button]');
-  const message = document.querySelector<HTMLElement>('[data-sync-message]');
+  const message = document.querySelector('[data-sync-message]');
   document.querySelectorAll<HTMLTimeElement>('[data-local-time]').forEach((time) => {
-    time.textContent = new Date(time.dateTime).toLocaleString();
+    time.textContent = new Date(time.dateTime).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
   });
   button?.addEventListener('click', async () => {
-    if (!message) return;
     button.disabled = true;
-    message.classList.remove('is-error');
-    message.textContent = 'Starting the rebuild…';
+    say(message, 'Starting…');
     try {
-      const response = await fetch('/api/admin/deploy/', { method: 'POST' });
-      const result = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(result.error ?? 'The rebuild could not be started.');
-      message.textContent = 'Rebuild started. Reload this page in a couple of minutes to confirm it is live.';
+      await sendJson('/api/admin/deploy/', 'POST', {});
+      say(message, 'Updating. Reload this page in a couple of minutes to check.');
     } catch (error) {
-      message.textContent = error instanceof Error ? error.message : 'The rebuild could not be started.';
-      message.classList.add('is-error');
+      say(message, errorText(error, 'The update could not be started.'), true);
       button.disabled = false;
     }
   });

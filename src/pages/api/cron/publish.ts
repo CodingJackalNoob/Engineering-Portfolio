@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { APIRoute } from 'astro';
 import { createCmsClient, triggerCmsDeployment, writeCmsActivity } from '../../../lib/cms/server';
+import { publishMediaByIds } from '../../../lib/cms/media-storage';
 
 export const prerender = false;
 
@@ -22,6 +23,22 @@ export const GET: APIRoute = async ({ request }) => {
   if (!deployHook) return new Response('Vercel deploy hook is not configured.', { status: 503 });
 
   const now = new Date().toISOString();
+  const { data: upcoming, error: upcomingError } = await client.from('cms_content')
+    .select('id').eq('publication_state', 'scheduled').lte('scheduled_at', now);
+  if (upcomingError) {
+    console.error('Scheduled content lookup failed:', upcomingError.message);
+    return new Response('Could not load scheduled content.', { status: 503 });
+  }
+  if (upcoming.length) {
+    // The site build stops if a published record uses a private image, so publish those first.
+    const { data: assignments, error: assignmentError } = await client.from('cms_media_assignments')
+      .select('media_id').in('owner_id', upcoming.map((item) => item.id));
+    const mediaError = assignmentError?.message ?? await publishMediaByIds(client, (assignments ?? []).map((item) => item.media_id));
+    if (mediaError) {
+      console.error('Scheduled content images could not be published:', mediaError);
+      return new Response('Could not publish the images for scheduled content.', { status: 503 });
+    }
+  }
   const { data: dueItems, error } = await client
     .from('cms_content')
     .update({

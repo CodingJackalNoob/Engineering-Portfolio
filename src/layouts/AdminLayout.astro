@@ -1,9 +1,14 @@
 ---
+import '@fontsource-variable/archivo/wdth.css';
+import '@fontsource/dm-mono/400.css';
+import '../styles/global.css';
 import '../styles/admin.css';
+import Gear from '../components/gears/Gear.astro';
 
 interface Props {
   title: string;
-  activeSection: 'dashboard' | 'projects' | 'articles' | 'media' | 'about' | 'settings';
+  /** Leave out on the sign-in page, which has no navigation. */
+  activeSection?: 'dashboard' | 'projects' | 'articles' | 'media' | 'about' | 'settings';
 }
 
 const { title, activeSection } = Astro.props;
@@ -11,12 +16,12 @@ Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
 Astro.response.headers.set('Cache-Control', 'private, no-store, max-age=0');
 
 const navigation = [
-  { id: 'dashboard', label: 'Dashboard', href: '/admin/' },
+  { id: 'dashboard', label: 'Overview', href: '/admin/' },
   { id: 'projects', label: 'Projects', href: '/admin/projects/' },
-  { id: 'articles', label: 'Blog / Articles', href: '/admin/articles/' },
-  { id: 'media', label: 'Media Library', href: '/admin/media/' },
-  { id: 'about', label: 'About Page', href: '/admin/about/' },
-  { id: 'settings', label: 'Site Settings', href: '/admin/settings/' },
+  { id: 'articles', label: 'Blog', href: '/admin/articles/' },
+  { id: 'media', label: 'Photos', href: '/admin/media/' },
+  { id: 'about', label: 'About', href: '/admin/about/' },
+  { id: 'settings', label: 'Settings', href: '/admin/settings/' },
 ] as const;
 ---
 
@@ -26,42 +31,34 @@ const navigation = [
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow, noarchive" />
-    <meta name="theme-color" content="#090e18" />
-    <title>{title} — Portfolio Studio</title>
+    <meta name="theme-color" content="#ece9e2" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{title} | Dashboard</title>
   </head>
-  <body class="admin-body">
-    <div class="admin-shell">
-      <aside class="admin-sidebar">
-        <a class="admin-brand" href="/admin/" aria-label="Portfolio Studio dashboard">
-          <span class="admin-brand-mark">JK</span>
-          <span><strong>Portfolio Studio</strong><small>OWNER WORKSPACE</small></span>
+  <body class="admin">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="site-header is-scrolled">
+      <div class="nav-shell">
+        <a class="brand" href={activeSection ? '/admin/' : '/'}>
+          <Gear teeth={12} hub={0.5} spokes={0} bore={2.2} class="brand-gear" />
+          <span class="brand-name">Jainavaneeth Kumarashankar</span>
+          <span class="brand-caption">Dashboard</span>
         </a>
-        <nav class="admin-nav" aria-label="Admin navigation">
-          <p class="admin-nav-label">WORKSPACE</p>
-          {navigation.map((item) => (
-            <a class:list={['admin-nav-link', { active: item.id === activeSection }]} href={item.href} aria-current={item.id === activeSection ? 'page' : undefined}>
-              <span class="admin-nav-dot" aria-hidden="true"></span>{item.label}
-            </a>
-          ))}
-        </nav>
-        <div class="admin-sidebar-bottom">
-          <a class="admin-back-link" href="/">← View public site</a>
-          <form method="post" action="/api/admin/logout/">
-            <button class="admin-logout" type="submit"><span aria-hidden="true">↗</span> Log out</button>
-          </form>
-        </div>
-      </aside>
-      <main class="admin-main">
-        <header class="admin-topbar">
-          <div class="admin-mobile-brand"><span class="admin-brand-mark">JK</span> PORTFOLIO STUDIO</div>
-          <span class="admin-topbar-label">PRIVATE CONTENT WORKSPACE</span>
-          <a class="admin-view-site" href="/">View site <span aria-hidden="true">↗</span></a>
-        </header>
-        <slot />
-      </main>
-    </div>
-    <script>
-      import '../scripts/admin-media';
-    </script>
+        {activeSection ? (
+          <>
+            <nav class="primary-nav admin-nav" aria-label="Dashboard">
+              {navigation.map((item) => (
+                <a href={item.href} aria-current={item.id === activeSection ? 'page' : undefined}><span class="nav-pill" aria-hidden="true"></span><span>{item.label}</span></a>
+              ))}
+            </nav>
+            <div class="admin-exits">
+              <a href="/" target="_blank">View site</a>
+              <form method="post" action="/api/admin/logout/"><button class="text-button" type="submit">Log out</button></form>
+            </div>
+          </>
+        ) : <a href="/">Back to the site</a>}
+      </div>
+    </header>
+    <main id="main-content" class="wrap admin-main"><slot /></main>
   </body>
 </html>

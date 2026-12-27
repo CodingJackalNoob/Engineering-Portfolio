@@ -46,12 +46,12 @@ export async function processImageUpload(file: File): Promise<ProcessedImage> {
   let outputWidth = 0;
   let outputHeight = 0;
 
-  for (const width of targetWidths) {
-    const { data, info } = await sharp(source, { limitInputPixels: 40_000_000 })
-      .rotate()
-      .resize({ width, height: 2200, fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 82, effort: 5 })
-      .toBuffer({ resolveWithObject: true });
+  const outputs = await Promise.all(targetWidths.map((width) => sharp(source, { limitInputPixels: 40_000_000 })
+    .rotate()
+    .resize({ width, height: 2200, fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 82, effort: 4 })
+    .toBuffer({ resolveWithObject: true })));
+  for (const { data, info } of outputs) {
     if (data.byteLength > MAX_MEDIA_UPLOAD_BYTES) throw new Error('An optimized image variant exceeds the 12 MB storage limit.');
     variants[String(info.width)] = data;
     if (info.width > outputWidth) {

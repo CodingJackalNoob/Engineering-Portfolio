@@ -10,6 +10,8 @@ const generated = {
 };
 const generatedSettings = path.join(root, 'content/.cms-generated');
 const publishedContentIds = new Set();
+// Taken before anything is read, so a change saved during the sync still counts as waiting.
+const syncedAt = new Date().toISOString();
 
 for (const directory of [...Object.values(generated), generatedSettings]) {
   await rm(directory, { recursive: true, force: true });
@@ -138,7 +140,7 @@ for (const row of settingsRows) {
 }
 // Lets the dashboard compare what this build contains with what is saved now.
 await writeFile(path.join(generatedSettings, 'build.json'), JSON.stringify({
-  syncedAt: new Date().toISOString(),
+  syncedAt,
   content: Object.fromEntries(rows.map((row) => [row.id, { slug: row.slug, updatedAt: row.updated_at }])),
   settings: Object.fromEntries(settingsRows.map((row) => [row.key, row.updated_at])),
 }), 'utf8');

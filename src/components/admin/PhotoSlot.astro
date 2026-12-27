@@ -1,0 +1,33 @@
+---
+interface Props {
+  label: string;
+  ownerType: 'page' | 'project' | 'article';
+  /** Set for pages. Projects and articles get theirs from the open record. */
+  ownerId?: string;
+  fieldKey: string;
+  multiple?: boolean;
+  /** Photos here also carry a title, a date and a show or hide setting. */
+  titles?: boolean;
+  help?: string;
+}
+
+const { label, ownerType, ownerId, fieldKey, multiple = false, titles = false, help } = Astro.props;
+---
+
+<section class="photo-slot" data-photo-slot data-label={label} data-owner-type={ownerType} data-owner-id={ownerId} data-field-key={fieldKey} data-multiple={String(multiple)} data-titles={String(titles)}>
+  <div class="slot-head">
+    <h3>{label}</h3>
+    <div class="button-row">
+      <label class="button small"><input class="visually-hidden" type="file" multiple={multiple} />Upload</label>
+      <button class="button small" type="button" data-slot-pick>From library</button>
+    </div>
+  </div>
+  {help && <p class="hint">{help}</p>}
+  <div class="slot-strip" data-slot-strip></div>
+  <div class="slot-editor" data-slot-editor hidden></div>
+  <p class="hint" data-slot-status role="status"></p>
+</section>
+
+<script>
+  import '../../scripts/admin/slots';
+</script>

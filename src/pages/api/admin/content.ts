@@ -2,6 +2,8 @@ import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { getAdminSession, isSameOrigin } from '../../../lib/admin/auth';
 import { createCmsClient, triggerCmsDeployment, writeCmsActivity } from '../../../lib/cms/server';
+import { publishMediaByIds } from '../../../lib/cms/media-storage';
+import { loadContent } from '../../../lib/cms/records';
 import { contentMutationSchema, isValidSlug, parseContentData } from '../../../lib/cms/schemas';
 
 export const prerender = false;
@@ -31,23 +33,13 @@ export const GET: APIRoute = async ({ request, cookies, url }) => {
   const owner = await getOwner(request, cookies);
   if (!owner.ok) return owner.response;
 
-  const type = url.searchParams.get('type');
-  if (type && type !== 'project' && type !== 'article') {
+  const type = url.searchParams.get('type') || undefined;
+  if (type !== undefined && type !== 'project' && type !== 'article') {
     return json({ error: 'Unsupported content type.' }, 400);
   }
 
-  let query = owner.client
-    .from('cms_content')
-    .select('id,content_type,slug,data,body,publication_state,scheduled_at,published_at,created_at,updated_at')
-    .order('updated_at', { ascending: false });
-  if (type) query = query.eq('content_type', type);
-  const { data, error } = await query;
-  if (error) {
-    console.error('CMS content query failed:', error.message);
-    return json({ error: 'Could not load content records.' }, 503);
-  }
-
-  return json({ items: data });
+  const items = await loadContent(owner.client, type);
+  return items ? json({ items }) : json({ error: 'Could not load content records.' }, 503);
 };
 
 async function saveContent(
@@ -103,19 +95,8 @@ async function saveContent(
       console.error('CMS media publication check failed:', assignmentError.message);
       return json({ error: 'Could not verify the media assigned to this content. Verify that the media assignment migration is applied.' }, 503);
     }
-    const mediaIds = [...new Set((assignments ?? []).map((assignment) => assignment.media_id))];
-    if (mediaIds.length) {
-      const { data: assignedMedia, error: mediaError } = await owner.client.from('cms_media')
-        .select('id,bucket')
-        .in('id', mediaIds);
-      if (mediaError) {
-        console.error('CMS assigned-media lookup failed:', mediaError.message);
-        return json({ error: 'Could not verify the assigned media records.' }, 503);
-      }
-      if ((assignedMedia ?? []).length !== mediaIds.length || assignedMedia?.some((media) => media.bucket !== 'portfolio-media')) {
-        return json({ error: 'Publish assigned images from the Media Library before publishing this content.' }, 409);
-      }
-    }
+    const mediaError = await publishMediaByIds(owner.client, assignments.map((assignment) => assignment.media_id));
+    if (mediaError) return json({ error: mediaError }, 409);
   }
 
   const deployHook = import.meta.env.VERCEL_DEPLOY_HOOK_URL;
@@ -134,6 +115,16 @@ async function saveContent(
     updated_at: new Date().toISOString(),
     ...(method === 'insert' ? { created_by: owner.session.user.id } : {}),
   };
+  // Taking something off the site needs a rebuild just as much as putting it on.
+  let wasPublished = false;
+  if (method === 'update') {
+    const { data: previous, error: previousError } = await owner.client.from('cms_content').select('publication_state').eq('id', input.data.id!).maybeSingle();
+    if (previousError) {
+      console.error('CMS content lookup failed:', previousError.message);
+      return json({ error: 'Could not load the content record.' }, 503);
+    }
+    wasPublished = previous?.publication_state === 'published';
+  }
   const operation = method === 'insert'
     ? owner.client.from('cms_content').insert(record)
     : owner.client.from('cms_content').update(record).eq('id', input.data.id!);
@@ -154,13 +145,8 @@ async function saveContent(
     contentSlug: slug,
   });
 
-  if (input.data.state === 'published') {
-    if (!await triggerCmsDeployment()) {
-      return json({
-        item: saved,
-        warning: 'Content was saved as published, but the site deployment could not be triggered. Publish again to retry.',
-      }, 502);
-    }
+  if ((input.data.state === 'published' || wasPublished) && !await triggerCmsDeployment()) {
+    return json({ item: saved, warning: 'Saved, but the live site could not be updated. Use “Update site” on the Overview page to try again.' });
   }
 
   return json({ item: saved }, method === 'insert' ? 201 : 200);
@@ -200,6 +186,10 @@ export const DELETE: APIRoute = async ({ request, cookies }) => {
     console.error('CMS content delete failed:', deleteError.message);
     return json({ error: 'Could not delete the content record.' }, 503);
   }
+  // Otherwise its photos would count as in use forever and could never be deleted.
+  const { error: assignmentError } = await owner.client.from('cms_media_assignments')
+    .delete().eq('owner_type', item.content_type).eq('owner_id', id);
+  if (assignmentError) console.error('Media assignment cleanup failed after content deletion:', assignmentError.message);
   await writeCmsActivity(owner.client, {
     actorId: owner.session.user.id,
     action: 'deleted',
@@ -209,7 +199,7 @@ export const DELETE: APIRoute = async ({ request, cookies }) => {
 
   if (item.publication_state === 'published') {
     if (!await triggerCmsDeployment()) {
-      return json({ warning: 'The record was deleted, but the site deployment could not be triggered.' }, 502);
+      return json({ warning: 'Deleted, but the live site could not be updated. Use “Update site” on the Overview page to try again.' });
     }
   }
 

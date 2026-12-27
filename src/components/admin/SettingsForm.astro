@@ -1,0 +1,80 @@
+---
+interface Props {
+  settingsKey: 'about' | 'site';
+  /** Null when the saved values could not be read, which must not look like an empty form. */
+  values: Record<string, unknown> | null;
+}
+
+const { settingsKey, values } = Astro.props;
+const history = [
+  { name: 'education', title: 'Education', add: 'Add school', fields: [['institution', 'School', 180], ['program', 'Program', 180], ['years', 'Years', 80], ['detail', 'Details', 1500]] },
+  { name: 'experience', title: 'Experience', add: 'Add role', fields: [['role', 'Role', 180], ['organization', 'Organization', 180], ['dates', 'Dates', 80], ['description', 'What you did', 1500]] },
+] as const;
+---
+
+{values ? (
+  <form id="settings-form" data-settings-key={settingsKey}>
+    {settingsKey === 'site' ? (
+      <fieldset class="panel">
+        <legend>Site details</legend>
+        <div class="fields">
+          <label class="full">Site name<input name="siteName" maxlength="120" required /></label>
+          <label class="full">Description<textarea name="siteDescription" rows="3" maxlength="320" required></textarea><small>Used in search results for pages without their own.</small></label>
+          <label class="full">Sharing image link<input name="socialImage" type="url" /><small>Optional. The picture shown when someone shares your site. Get a link from Photos with “Copy link”.</small></label>
+        </div>
+      </fieldset>
+    ) : (
+      <>
+        <fieldset class="panel">
+          <legend>About you</legend>
+          <div class="fields">
+            <label class="full">Biography<textarea name="biography" rows="6" maxlength="8000" required></textarea></label>
+            <label class="full">What keeps you curious<textarea name="aspiration" rows="3" maxlength="3000"></textarea></label>
+            <label class="full">Skills<textarea name="skills" rows="3" data-lines></textarea><small>One per line.</small></label>
+          </div>
+        </fieldset>
+        {history.map((group) => (
+          <fieldset class="panel" data-entries={group.name}>
+            <legend>{group.title}</legend>
+            <div class="entries" data-entry-list></div>
+            <template>
+              <div class="entry">
+                <div class="fields">
+                  {group.fields.map(([field, label, max]) => max > 1000
+                    ? <label class="full">{label}<textarea data-field={field} rows="2" maxlength={max}></textarea></label>
+                    : <label>{label}<input data-field={field} maxlength={max} /></label>)}
+                </div>
+                <div class="button-row"><button class="button small" type="button" data-entry-up>Move up</button><button class="button small danger" type="button" data-entry-remove>Remove</button></div>
+              </div>
+            </template>
+            <button class="button small" type="button" data-entry-add>{group.add}</button>
+          </fieldset>
+        ))}
+        <fieldset class="panel">
+          <legend>Achievements and activities</legend>
+          <div class="fields">
+            <label class="full">Achievements<textarea name="achievements" rows="4" data-lines></textarea><small>One per line.</small></label>
+            <label class="full">Robotics and community<textarea name="activities" rows="4" data-lines></textarea><small>One per line.</small></label>
+          </div>
+        </fieldset>
+        <fieldset class="panel">
+          <legend>Links</legend>
+          <div class="fields">
+            <label>GitHub<input name="github" type="url" data-link /></label>
+            <label>LinkedIn<input name="linkedin" type="url" data-link /></label>
+            <label>Website<input name="website" type="url" data-link /></label>
+          </div>
+        </fieldset>
+      </>
+    )}
+    <div class="save-bar">
+      <p class="message" id="settings-status" role="status"></p>
+      <button class="button small primary" type="submit">Save and publish</button>
+    </div>
+    <script is:inline type="application/json" data-initial-values set:html={JSON.stringify(values).replaceAll('<', '\\u003c')}></script>
+  </form>
+) : <p class="empty">Your saved details could not be loaded. Reload the page to try again.</p>}
+
+<script>
+  import '../../scripts/admin/settings';
+</script>

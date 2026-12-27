@@ -1,0 +1,41 @@
+---
+const filters = [['all', 'All'], ['used', 'On the site'], ['unused', 'Not used'], ['copies', 'Extra copies']];
+---
+
+<section data-library aria-label="Photo library">
+  <div class="dropzone">
+    <p class="dropzone-lead">Drop photos here, or paste a screenshot</p>
+    <div class="dropzone-row">
+      <label class="button primary"><input class="visually-hidden" type="file" multiple data-upload-input />Choose photos</label>
+      <label class="inline-label">Put them<select data-upload-destination></select></label>
+    </div>
+    <p class="hint" data-upload-hint></p>
+  </div>
+
+  <div class="library-tools">
+    <input class="search" type="search" placeholder="Search your photos" aria-label="Search your photos" data-library-search />
+    <div class="filters" role="group" aria-label="Show">
+      {filters.map(([key, label]) => <button class="filter-button" type="button" data-library-filter={key} aria-pressed={key === 'all'}>{label} <span></span></button>)}
+    </div>
+  </div>
+  <div class="library-select">
+    <label class="check"><input type="checkbox" data-select-all disabled /><span data-select-all-label>Select all</span></label>
+    <button class="text-button" type="button" data-select-copies hidden></button>
+    <p class="message" data-library-status role="status"></p>
+  </div>
+  <div class="library-grid" data-library-grid><p class="empty">Loading your photos…</p></div>
+
+  <div class="selection-bar" data-selection-bar role="region" aria-label="Selected photos" hidden>
+    <strong data-selection-count></strong>
+    <div class="selection-place">
+      <select data-selection-place aria-label="Put the selected photos on a page"></select>
+      <button class="button small" type="button" data-selection-place-go>Add</button>
+    </div>
+    <button class="button small danger" type="button" data-selection-delete>Delete</button>
+    <button class="button small" type="button" data-selection-clear>Clear</button>
+  </div>
+</section>
+
+<script>
+  import '../../scripts/admin/library';
+</script>

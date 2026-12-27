@@ -1,0 +1,135 @@
+---
+import PhotoSlot from './PhotoSlot.astro';
+import type { ContentRecord } from '../../lib/cms/records';
+
+interface Props {
+  type: 'project' | 'article';
+  records: ContentRecord[] | null;
+}
+
+const { type, records } = Astro.props;
+const isProject = type === 'project';
+const categories = ['Robotics', 'Mechanical Design', 'PCB Design', 'Embedded Systems', 'Software', 'Research & Experiments'];
+const statuses = ['Planning', 'In Progress', 'Completed', 'Paused'];
+const sections = [['designProcess', 'Design process'], ['hardware', 'Hardware'], ['software', 'Software'], ['progress', 'Current progress'], ['challenges', 'Challenges and solutions'], ['futureImprovements', 'Future improvements']];
+---
+
+<div data-content-type={type} data-content-workspace>
+  <section data-record-view>
+    <div class="admin-head">
+      <h1>{isProject ? 'Projects' : 'Blog'}</h1>
+      <button class="button primary" type="button" data-new-content>New {type}</button>
+    </div>
+    <p class="message" data-record-message role="status"></p>
+    <div data-records>{!records && <p class="empty">Your {isProject ? 'projects' : 'articles'} could not be loaded. Reload the page to try again.</p>}</div>
+  </section>
+
+  <section data-editor-view hidden>
+    <div class="admin-head">
+      <h1 data-editor-title tabindex="-1">New {type}</h1>
+      <button class="button" type="button" data-close-editor>Back to {isProject ? 'projects' : 'articles'}</button>
+    </div>
+    <form id="content-editor" novalidate>
+      <input type="hidden" name="id" />
+      <fieldset class="panel">
+        <legend>Basics</legend>
+        <div class="fields">
+          <label class="full">Title<input name="title" maxlength="160" required /></label>
+          <label class="full">Short description<textarea name="description" rows="2" maxlength="320" required></textarea><small>One or two sentences, shown in lists and search results.</small></label>
+          {isProject ? (
+            <>
+              <label>Category<select name="category">{categories.map((name) => <option>{name}</option>)}</select></label>
+              <label>Status<select name="status">{statuses.map((name) => <option>{name}</option>)}</select></label>
+              <label>Built with<input name="technologies" placeholder="Arduino, C++, CAD" /><small>Separate with commas.</small></label>
+              <label>Date<input name="date" type="date" required /></label>
+            </>
+          ) : (
+            <>
+              <label>Category<input name="category" maxlength="80" required placeholder="Build log" /></label>
+              <label>Date<input name="date" type="date" required /></label>
+              <label class="full">Tags<input name="tags" placeholder="robotics, controls" /><small>Separate with commas.</small></label>
+            </>
+          )}
+          <label class="check full"><input name="featured" type="checkbox" /><span>Feature this {type}</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="panel">
+        <legend>Photos</legend>
+        <PhotoSlot label="Cover" ownerType={type} fieldKey="cover" />
+        {isProject && <PhotoSlot label="Gallery" ownerType="project" fieldKey="gallery" multiple help="Drag to reorder. Click a photo to caption it." />}
+      </fieldset>
+
+      <fieldset class="panel">
+        <legend>{isProject ? 'Write-up' : 'Article'}</legend>
+        {isProject && <label class="full">Overview<textarea name="overview" rows="3" maxlength="12000"></textarea></label>}
+        <div class="writer">
+          <div class="writer-tools" role="toolbar" aria-label="Formatting">
+            <button type="button" data-prefix="## ">Heading</button><button type="button" data-prefix="### ">Subheading</button><button type="button" data-wrap="**">Bold</button><button type="button" data-wrap="*">Italic</button><button type="button" data-prefix="- ">List</button><button type="button" data-wrap="```" data-block>Code</button><button type="button" data-insert-link>Link</button><button type="button" data-insert-photo>Photo</button>
+            <button type="button" data-preview-toggle aria-pressed="false">Preview</button>
+          </div>
+          <textarea name="body" id="markdown-body" rows="18" maxlength="500000" aria-label="Write-up" placeholder="What you built, why, and what you learned. You can drop photos in here."></textarea>
+          <div class="article writer-preview" data-preview hidden></div>
+        </div>
+      </fieldset>
+
+      {isProject && <details class="panel">
+        <summary>Extra sections</summary>
+        <div class="fields">{sections.map(([name, label]) => <label class="full">{label}<textarea name={name} rows="3"></textarea></label>)}</div>
+      </details>}
+
+      <details class="panel">
+        <summary>{isProject ? 'Links, dates and map pin' : 'Links and search results'}</summary>
+        <div class="fields">
+          <label>Web address<input name="slug" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" /><small>Filled in from the title. Changing it breaks old links.</small></label>
+          <label>Video embed link<input name="videoEmbed" type="url" placeholder="https://www.youtube-nocookie.com/embed/…" /><small>YouTube or Vimeo.</small></label>
+          {isProject ? (
+            <>
+              <label>GitHub link<input name="github" type="url" /></label>
+              <label>Documentation link<input name="documentation" type="url" /></label>
+              <label>Video link<input name="video" type="url" /></label>
+              <label>Another link<input name="external" type="url" /></label>
+              <label>Started<input name="startDate" type="date" /></label>
+              <label>Finished<input name="completionDate" type="date" /></label>
+              <label>Globe latitude<input name="latitude" type="number" min="-90" max="90" step="any" placeholder="37.7749" /><small>Leave both blank and the pin is placed for you.</small></label>
+              <label>Globe longitude<input name="longitude" type="number" min="-180" max="180" step="any" placeholder="-122.4194" /></label>
+            </>
+          ) : (
+            <>
+              <label>Subtitle<input name="subtitle" maxlength="240" /></label>
+              <label>Reading time in minutes<input name="readingTime" type="number" min="1" max="240" /></label>
+              <label>Search title<input name="seoTitle" maxlength="160" /></label>
+              <label>Search description<input name="seoDescription" maxlength="320" /></label>
+            </>
+          )}
+        </div>
+      </details>
+
+      <details class="panel" data-old-images hidden>
+        <summary>Images added by link</summary>
+        <div class="fields">
+          <label>Cover image link<input name="coverImage" /></label>
+          <label>Cover description<input name="coverAlt" maxlength="240" /></label>
+          {isProject && <label class="full">Gallery image links<textarea name="images" rows="3"></textarea><small>One per line.</small></label>}
+        </div>
+      </details>
+
+      <details class="panel" data-schedule>
+        <summary>Publish later</summary>
+        <div class="schedule-row"><label>Date and time<input name="scheduledAt" type="datetime-local" /></label><button class="button small" type="button" data-save-state="scheduled">Schedule</button></div>
+        <p class="hint">Scheduled work goes live at the daily check, around noon UTC on or after this time.</p>
+      </details>
+
+      <div class="save-bar">
+        <p class="message" id="editor-message" role="status"></p>
+        <button class="button small" type="button" data-save-state="draft">Save draft</button>
+        <button class="button small primary" type="button" data-save-state="published">Publish</button>
+      </div>
+    </form>
+  </section>
+  <script is:inline type="application/json" data-initial-records set:html={JSON.stringify(records ?? []).replaceAll('<', '\\u003c')}></script>
+</div>
+
+<script>
+  import '../../scripts/admin/content';
+</script>

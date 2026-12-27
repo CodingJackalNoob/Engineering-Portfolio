@@ -83,7 +83,7 @@ export const PUT: APIRoute = async ({ request, cookies }) => {
   });
 
   if (!await triggerCmsDeployment()) {
-    return json({ warning: 'Settings were saved, but the public site deployment could not be triggered.' }, 502);
+    return json({ saved: true, warning: 'Saved, but the live site could not be updated. Use “Update site” on the Overview page to try again.' });
   }
   return json({ saved: true });
 };
