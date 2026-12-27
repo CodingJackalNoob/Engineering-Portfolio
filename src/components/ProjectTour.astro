@@ -39,6 +39,13 @@ const { tour, title, href } = Astro.props;
               <p class="vision-read"><b data-vision-label>{targets.tag.label}</b><span data-vision-status>Centred</span></p>
             </div>
           )}
+          {step.animate === 'trot' && (
+            <div class="gait" data-demo="trot" aria-hidden="true">
+              {([['Front left', 0.1], ['Front right', 0.6], ['Rear left', 0.6], ['Rear right', 0.1]] as const).map(([leg, phase]) => (
+                <p class:list={{ 'is-down': phase < 0.5 }} data-gait-leg style={`--phase:${phase}`}><b>{leg}</b><i></i></p>
+              ))}
+            </div>
+          )}
         </li>
       ))}
     </ol>

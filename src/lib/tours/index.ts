@@ -4,8 +4,8 @@
  */
 export type Vec3 = [number, number, number];
 
-/** Motion demos a model can run. `voice` and `vision` also have a panel in the step's card. */
-export type Demo = 'voice' | 'vision' | 'motors';
+/** Motion demos a model can run. `voice`, `vision` and `trot` also have a panel in the step's card. */
+export type Demo = 'voice' | 'vision' | 'motors' | 'linkage' | 'trot';
 
 export type TourStep = {
   title: string;
@@ -79,6 +79,20 @@ export const tours: Record<string, Tour> = {
       { title: 'Custom PCB', body: 'I designed the board that supplies power and drives the motors. The electronics sit on four posts in the middle of the frame.', focus: ['board'], view: [0.7, 0.85, 0.6], hide: ['envelope', 'hooks'], explode: { ...aloft, board: [0, 4.2, 0] }, zoom: 1.35 },
       { title: 'PiCam', body: 'The camera sits on the nose, tilted 30 degrees down so it sees what is ahead and below.', focus: ['camera'], view: [0.55, -0.1, 1], hide: ['envelope', 'hooks'], explode: { ...aloft, camera: [0, -0.4, 1.4] }, zoom: 1.7 },
       { title: 'See it, follow it', body: 'The camera picks out AprilTags, hands and faces. The blimp turns until the target is in the middle of the picture.', focus: [], frame: ['camera'], view: [-0.62, 0.24, 1], animate: 'vision', zoom: 8 },
+    ],
+  },
+  quadruped: {
+    model: 'procedural:quadruped',
+    poster: '/images/projects/quadruped/model.webp',
+    parts: ['deck', 'pods', 'body', 'electronics', 'motors', 'linkage', 'legs'],
+    note: 'Body rebuilt from the CAD dimensions. Leg sizes are close estimates, and electronics are illustrative.',
+    steps: [
+      { title: 'Four legs, two at a time', body: 'A walking robot that moves in a trot, with opposite corners stepping together. Scroll to take it apart.', focus: [], view: [1, 0.3, 0.62], zoom: 0.95 },
+      { title: 'The body', body: 'The base is 317.5 mm long, with a motor bay at each corner. The plate on top has a grid of holes, so parts can be bolted on.', focus: ['body', 'pods', 'deck'], view: [-0.75, 0.75, 1], hide: ['linkage', 'legs'], explode: { deck: [0, 1.1, 0] }, zoom: 1.05 },
+      { title: 'Battery and electronics', body: 'The battery sits in the centre, between two side pods. Behind it are mounts spaced for a Raspberry Pi.', focus: ['electronics'], view: [0.7, 1, -0.75], hide: ['deck', 'motors', 'linkage', 'legs'], explode: { deck: [0, 4, 0], electronics: [0, 2.8, 0] }, zoom: 1.05 },
+      { title: 'Two motors per leg', body: 'All eight motors stay up in the body. That keeps the legs light, so they can swing quickly.', focus: ['motors'], view: [0.8, 0.8, 0.8], explode: { deck: [0, 1.1, 0] }, zoom: 0.85 },
+      { title: 'Rods move the shins', body: 'One motor swings the thigh. The other turns a disc through a short rod, and a longer rod carries that motion down past the knee to the shin.', focus: ['linkage', 'legs'], view: [1, 0.16, 0.3], animate: 'linkage', zoom: 0.84 },
+      { title: 'Trot gait', body: 'Front left steps with rear right, then front right with rear left. One pair is always on the ground while the other swings forward.', focus: [], view: [1, 0.24, 0.66], animate: 'trot', zoom: 0.95 },
     ],
   },
 };

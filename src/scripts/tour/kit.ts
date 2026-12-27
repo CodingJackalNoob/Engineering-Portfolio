@@ -24,6 +24,13 @@ export type VisionState = {
   centred: boolean;
 };
 
+/** What the footfall panel shows: how far each leg is through its step, and the share spent on the ground. */
+export type GaitState = {
+  /** 0..1 for front left, front right, rear left, rear right. */
+  phases: number[];
+  duty: number;
+};
+
 export type TourModel = {
   root: THREE.Object3D;
   /** Motion demos by name. `strength` blends from rest (0) to running (1). */
@@ -31,6 +38,8 @@ export type TourModel = {
     voice?: (seconds: number, strength: number) => VoiceState;
     vision?: (seconds: number, strength: number) => VisionState;
     motors?: (seconds: number, strength: number) => void;
+    linkage?: (seconds: number, strength: number) => void;
+    trot?: (seconds: number, strength: number) => GaitState;
   };
 };
 

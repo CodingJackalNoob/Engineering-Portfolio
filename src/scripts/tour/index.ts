@@ -3,10 +3,11 @@ import type { Demo, Tour, Vec3 } from '../../lib/tours';
 import { tourTravel } from '../../lib/tours/scroll';
 import { targets } from '../../lib/tours/targets';
 import { buildBlimp } from './blimp';
-import type { TourModel, VisionState, VoiceState } from './kit';
+import { buildQuadruped } from './quadruped';
+import type { GaitState, TourModel, VisionState, VoiceState } from './kit';
 import { buildWizardChess } from './wizard-chess';
 
-const builders: Record<string, () => TourModel> = { 'wizard-chess': buildWizardChess, blimp: buildBlimp };
+const builders: Record<string, () => TourModel> = { 'wizard-chess': buildWizardChess, blimp: buildBlimp, quadruped: buildQuadruped };
 
 async function loadModel(source: string): Promise<TourModel> {
   if (source.startsWith('procedural:')) {
@@ -70,6 +71,17 @@ function bindVisionPanel(panel: HTMLElement) {
     panel.classList.toggle('is-centred', vision.centred);
     const words = vision.found <= 0.5 ? 'Looking' : vision.centred ? 'Centred' : 'Turning to follow';
     if (status.textContent !== words) status.textContent = words;
+  };
+}
+
+/** Scrolls the footfall chart beside the model. The line marks now. */
+function bindGaitPanel(panel: HTMLElement) {
+  const rows = [...panel.querySelectorAll<HTMLElement>('[data-gait-leg]')];
+  return (gait: GaitState) => {
+    rows.forEach((row, index) => {
+      row.style.setProperty('--phase', gait.phases[index].toFixed(3));
+      row.classList.toggle('is-down', gait.phases[index] < gait.duty);
+    });
   };
 }
 
@@ -170,10 +182,12 @@ export async function mountTour(section: HTMLElement, signal: AbortSignal) {
   const panelFor = (demo: Demo) => section.querySelector<HTMLElement>(`[data-demo="${demo}"]`);
   const voicePanel = panelFor('voice');
   const visionPanel = panelFor('vision');
+  const gaitPanel = panelFor('trot');
   const showVoice = voicePanel && bindVoicePanel(voicePanel);
   const showVision = visionPanel && bindVisionPanel(visionPanel);
+  const showGait = gaitPanel && bindGaitPanel(gaitPanel);
   // Each demo keeps its own clock, so one can fade out while another starts.
-  const demos = (['voice', 'vision', 'motors'] as const)
+  const demos = (['voice', 'vision', 'motors', 'linkage', 'trot'] as const)
     .filter((name) => model.demos?.[name])
     .map((name) => ({ name, clock: 0, strength: 0 }));
 
@@ -236,7 +250,10 @@ export async function mountTour(section: HTMLElement, signal: AbortSignal) {
       } else if (demo.name === 'vision') {
         const vision = model.demos!.vision!(demo.clock, demo.strength);
         if (running) showVision?.(vision);
-      } else model.demos!.motors!(demo.clock, demo.strength);
+      } else if (demo.name === 'trot') {
+        const gait = model.demos!.trot!(demo.clock, demo.strength);
+        if (running) showGait?.(gait);
+      } else model.demos![demo.name]!(demo.clock, demo.strength);
     }
 
     target.lerpVectors(shots[from].target, shots[to].target, blend);
