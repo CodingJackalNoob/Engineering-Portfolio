@@ -27,7 +27,6 @@ export function initPostcards(signal: AbortSignal) {
   const view = track?.parentElement;
   if (!root || !track || !view) return;
   const cards = [...track.querySelectorAll<HTMLButtonElement>('[data-postcard]')];
-  const pause = root.querySelector<HTMLButtonElement>('[data-postcards-pause]')!;
 
   const SPEED = 42; // px per second
   let loop = 1;
@@ -36,7 +35,6 @@ export function initPostcards(signal: AbortSignal) {
   let glide: number | null = null;
   let visible = false;
   let hovering = false;
-  let stopped = false;
   let frame = 0;
   let last = 0;
   let drag: { x: number; from: number; time: number; moved: boolean } | null = null;
@@ -51,7 +49,7 @@ export function initPostcards(signal: AbortSignal) {
     last = now;
     if (!drag) {
       const held = flipped() || track.querySelector(':focus-visible') !== null;
-      const resting = held || hovering || stopped || reducedMotion.matches;
+      const resting = held || hovering || reducedMotion.matches;
       if (!held && glide === null) wrap();
       if (glide !== null) {
         x += (glide - x) * (1 - Math.exp(-dt * 9));
@@ -96,12 +94,6 @@ export function initPostcards(signal: AbortSignal) {
   }, { signal });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') { cards.forEach((card) => turn(card, false)); wake(); }
-  }, { signal });
-  pause.addEventListener('click', () => {
-    stopped = !stopped;
-    pause.setAttribute('aria-pressed', String(stopped));
-    pause.textContent = stopped ? 'Resume postcards' : 'Pause postcards';
-    wake();
   }, { signal });
   track.addEventListener('focusin', (event) => {
     const card = event.target as HTMLElement;

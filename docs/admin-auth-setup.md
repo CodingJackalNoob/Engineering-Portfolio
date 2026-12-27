@@ -13,16 +13,17 @@ The admin routes run on Vercel's server runtime. Public portfolio routes remain 
 
 Copy `.env.example` to `.env` for local development and set the values below. Add the same variables to the Vercel project for the relevant deployment environments. Do not commit `.env` or paste secret values into source files.
 
+The public address is not a variable: it is `SITE_ORIGIN` in `src/lib/site.ts`. Dashboard sign-in and saving only work from that address, so change it there if the domain changes.
+
 | Variable | Purpose |
 | --- | --- |
-| `PUBLIC_SITE_URL` | Canonical deployment origin, including `https://`; used to validate state-changing request origins. |
 | `PUBLIC_SUPABASE_URL` | Supabase project URL. |
 | `PUBLIC_SUPABASE_ANON_KEY` | Supabase publishable/anon key used by the server-side Auth client. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only Supabase key used for CMS operations and the persistent login rate limiter. |
 | `ADMIN_EMAIL` | Exact email address allowed into the admin workspace. |
 | `ADMIN_SESSION_SECRET` | Random secret of at least 32 bytes used to sign the fixed-expiry admin session cookie. |
 
-Generate the session secret locally with `openssl rand -base64 48`; store it only in local environment configuration and Vercel's encrypted environment-variable settings. Login is intentionally unavailable when Supabase, session signing, site-origin, or the database-backed rate limiter is unavailable.
+Generate the session secret locally with `openssl rand -base64 48`; store it only in local environment configuration and Vercel's encrypted environment-variable settings. Login is intentionally unavailable when Supabase, session signing, or the database-backed rate limiter is unavailable.
 
 Login attempts are limited in the Supabase database using an atomic PostgreSQL function: 20 attempts per IP address and 5 attempts per normalized account email in a rolling 1-minute window. The limiter stores only HMACs of those identifiers, requires the Supabase service-role key, and fails closed if the database or limiter function is unavailable. Apply all Supabase migrations in filename order before enabling admin sign-in.
 

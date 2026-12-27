@@ -9,7 +9,7 @@ const set = Array.from({ length: Math.ceil(9 / photos.length) }, () => photos).f
 ---
 
 <section class="postcards" data-postcards aria-labelledby="postcards-title">
-  <div class="wrap sec-head"><h2 id="postcards-title">Postcards</h2><button class="text-button mono" type="button" aria-pressed="false" data-postcards-pause>Pause postcards</button></div>
+  <div class="wrap sec-head"><h2 id="postcards-title">Postcards</h2></div>
   <div class="postcard-window">
     <ul class="postcard-track" data-postcard-track>
       {[0, 1, 2].map((copy) => set.map((photo, index) => {

@@ -1,4 +1,5 @@
 ---
+import { SITE_ORIGIN } from '../lib/site';
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource/dm-mono/400.css';
 import '@fontsource/dm-mono/500.css';
@@ -17,8 +18,7 @@ const titleTemplate = Astro.props.title ?? `${siteName} — Engineering Portfoli
 const title = titleTemplate.replaceAll('Jainavaneeth Kumarashankar', siteName);
 const description = Astro.props.description ?? siteSettings?.siteDescription ?? 'Mechanical engineering, robotics, embedded systems, electronics, and software projects.';
 const image = Astro.props.image ?? siteSettings?.socialImage ?? '/og-default.svg';
-const siteOrigin = import.meta.env.PUBLIC_SITE_URL ?? 'https://engineering-portfolio.vercel.app';
-const canonical = new URL(Astro.url.pathname, siteOrigin);
+const canonical = new URL(Astro.url.pathname, SITE_ORIGIN);
 ---
 
 <!doctype html>
@@ -36,7 +36,7 @@ const canonical = new URL(Astro.url.pathname, siteOrigin);
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={new URL(image, siteOrigin)} />
+    <meta property="og:image" content={new URL(image, SITE_ORIGIN)} />
     <meta name="twitter:card" content="summary_large_image" />
     <ClientRouter />
   </head>

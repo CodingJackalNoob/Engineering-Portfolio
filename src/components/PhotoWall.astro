@@ -2,7 +2,10 @@
 import type { Photo } from '../lib/about-photos';
 
 interface Props { photos: Photo[] }
-const photos = Astro.props.photos.slice(0, 24);
+const given = Astro.props.photos.slice(0, 22);
+// A row looks full from seven prints, so a smaller set comes round again.
+const FULL = 18;
+const photos = Array.from({ length: given.length < 6 ? given.length : Math.max(FULL, given.length) }, (_, index) => ({ ...given[index % given.length], repeat: index >= given.length }));
 
 // Most photos go on the top and bottom cables; the middle one leaves room for the heading.
 const sides = photos.length < 5 ? 0 : 2 * Math.max(1, Math.min(2, Math.round(photos.length / 8)));
@@ -39,7 +42,7 @@ type Hung = ReturnType<typeof hang>;
           <div class="cable-group">
             {group.map(({ photo, ratio, weight, tilt, drop }) => (
               <div class="hanger" style={`--weight:${weight};--drop:${drop.toFixed(4)}`}>
-                <figure class="print" data-print tabindex={photo.title || photo.caption ? 0 : undefined} style={`--tilt:${tilt}deg;--ratio:${ratio.toFixed(3)}`}>
+                <figure class="print" data-print aria-hidden={photo.repeat ? 'true' : undefined} tabindex={!photo.repeat && (photo.title || photo.caption) ? 0 : undefined} style={`--tilt:${tilt}deg;--ratio:${ratio.toFixed(3)}`}>
                   <span class="print-clip" aria-hidden="true"></span>
                   <img src={photo.src} srcset={photo.srcSet} sizes="(max-width: 860px) 60vw, 26vw" width={photo.width} height={photo.height} alt={photo.alt} style={photo.focus && `object-position:${photo.focus}`} draggable="false" />
                   {(photo.title || photo.caption) && <figcaption>{photo.title && <strong>{photo.title}</strong>}{photo.date && <span>{photo.date}</span>}{photo.caption && <span>{photo.caption}</span>}</figcaption>}

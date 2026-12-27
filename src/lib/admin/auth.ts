@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createServerClient } from '@supabase/ssr';
 import type { AstroCookies } from 'astro';
 import type { User } from '@supabase/supabase-js';
+import { SITE_ORIGIN } from '../site';
 
 const SESSION_COOKIE = 'portfolio_admin_session';
 const SESSION_TTL_SECONDS = 12 * 60 * 60;
@@ -58,7 +59,6 @@ export function isAdminAuthConfigured() {
   return Boolean(
     hasSupabaseServerConfiguration() &&
     import.meta.env.ADMIN_EMAIL &&
-    import.meta.env.PUBLIC_SITE_URL &&
     getSessionSecret(),
   );
 }
@@ -142,13 +142,5 @@ export function isSameOrigin(request: Request, requestOrigin: string) {
   const origin = request.headers.get('origin');
   if (!origin) return false;
 
-  const configuredSiteUrl = import.meta.env.PUBLIC_SITE_URL;
-  if (import.meta.env.PROD && !configuredSiteUrl) return false;
-  let expectedOrigin: string;
-  try {
-    expectedOrigin = import.meta.env.PROD ? new URL(configuredSiteUrl!).origin : requestOrigin;
-  } catch {
-    return false;
-  }
-  return origin === expectedOrigin;
+  return origin === (import.meta.env.PROD ? SITE_ORIGIN : requestOrigin);
 }
