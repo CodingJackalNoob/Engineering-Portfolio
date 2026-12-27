@@ -41,7 +41,6 @@ const navigation = [
           {navigation.map((item) => (
             <a class:list={['admin-nav-link', { active: item.id === activeSection }]} href={item.href} aria-current={item.id === activeSection ? 'page' : undefined}>
               <span class="admin-nav-dot" aria-hidden="true"></span>{item.label}
-              {['about', 'settings'].includes(item.id) && <span class="admin-nav-soon">SOON</span>}
             </a>
           ))}
         </nav>

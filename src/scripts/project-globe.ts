@@ -73,7 +73,6 @@ function initGlobe(root: HTMLElement) {
   const cardTags = root.querySelector<HTMLElement>('[data-globe-card-tags]');
   const cardLink = root.querySelector<HTMLAnchorElement>('[data-globe-card-link]');
   const projectIndex = root.querySelector<HTMLElement>('[data-globe-project-index]');
-  const note = root.querySelector<HTMLElement>('[data-globe-note]');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const markers = new Map<string, HTMLButtonElement>();
   let width = 0;
@@ -174,9 +173,9 @@ function initGlobe(root: HTMLElement) {
     const cx = width / 2;
     const cy = height / 2;
     const glow = context.createRadialGradient(cx - radius * .23, cy - radius * .36, radius * .06, cx, cy, radius * 1.15);
-    glow.addColorStop(0, 'rgba(40,66,91,.98)');
-    glow.addColorStop(.66, 'rgba(20,43,64,.99)');
-    glow.addColorStop(1, 'rgba(5,12,22,.98)');
+    glow.addColorStop(0, '#f7f5f0');
+    glow.addColorStop(.66, '#e9e5dc');
+    glow.addColorStop(1, '#d3cec2');
     context.save();
     context.beginPath();
     context.arc(cx, cy, radius, 0, TAU);
@@ -188,16 +187,16 @@ function initGlobe(root: HTMLElement) {
     for (let latitude = -75; latitude <= 75; latitude += 15) {
       const points: Point[] = [];
       for (let longitude = 0; longitude <= 360; longitude += 3) points.push(projectPoint(latitude, longitude));
-      drawCurve(points, latitude === 0 ? .25 : .13, latitude === 0 ? '#65bebb' : '#7890a6', .7);
+      drawCurve(points, latitude === 0 ? .25 : .13, latitude === 0 ? '#ff4d00' : '#1b1b1d', .7);
     }
     for (let longitude = 0; longitude < 180; longitude += 15) {
       const points: Point[] = [];
       for (let latitude = -90; latitude <= 90; latitude += 3) points.push(projectPoint(latitude, longitude));
-      drawCurve(points, longitude === 0 ? .2 : .12, longitude === 0 ? '#65bebb' : '#7890a6', .7);
+      drawCurve(points, longitude === 0 ? .2 : .12, longitude === 0 ? '#ff4d00' : '#1b1b1d', .7);
     }
 
     // Muted land silhouettes follow the same sphere transform as the grid and pins.
-    context.fillStyle = 'rgba(93,153,157,.47)';
+    context.fillStyle = 'rgba(27,27,29,.55)';
     for (const [latitude, longitude] of landDots) {
       const point = projectPoint(latitude, longitude);
       if (point.z <= .015) continue;
@@ -213,14 +212,14 @@ function initGlobe(root: HTMLElement) {
     context.save();
     context.beginPath();
     context.arc(cx, cy, radius, 0, TAU);
-    context.strokeStyle = 'rgba(144,170,192,.28)';
+    context.strokeStyle = 'rgba(27,27,29,.5)';
     context.lineWidth = 1;
     context.stroke();
     context.restore();
 
     // Elliptical engineering orbits use the same projected 3D coordinates.
     const orbitTime = reducedMotion.matches ? 0 : time * .000025;
-    for (const [index, color] of [[0, '#e27c4c'], [1, '#54bbb4']] as const) {
+    for (const [index, color] of [[0, '#ff4d00'], [1, '#1b1b1d']] as const) {
       const orbit: Point[] = [];
       const angle = index ? -.85 + orbitTime : .5 - orbitTime * .7;
       for (let step = 0; step <= 360; step += 3) {
@@ -245,9 +244,9 @@ function initGlobe(root: HTMLElement) {
       const pulse = reducedMotion.matches ? 1 : .7 + Math.sin(time * .002 + i * 1.7) * .25;
       context.beginPath();
       context.arc(x, y, 1.5 + pulse, 0, TAU);
-      context.fillStyle = i % 3 === 0 ? '#e88356' : '#65c4be';
+      context.fillStyle = i % 3 === 0 ? '#ff4d00' : '#1b1b1d';
       context.shadowColor = context.fillStyle;
-      context.shadowBlur = 9;
+      context.shadowBlur = 0;
       context.fill();
     }
     context.shadowBlur = 0;
@@ -336,7 +335,7 @@ function initGlobe(root: HTMLElement) {
     if ((event.target as HTMLElement).closest('button, a, article')) return;
     pointerDown = true; lastX = event.clientX; lastY = event.clientY;
     stage.setPointerCapture(event.pointerId);
-    if (readout) readout.textContent = 'ROTATING FIELD';
+    if (readout) readout.textContent = 'Rotating';
   });
   stage.addEventListener('pointermove', (event) => {
     if (!pointerDown) {
@@ -353,15 +352,12 @@ function initGlobe(root: HTMLElement) {
     pointerDown = false;
     targetPointerRotation = 0;
     targetPointerTilt = -.16;
-    if (readout) readout.textContent = 'DRAG TO EXPLORE';
+    if (readout) readout.textContent = '';
   };
   stage.addEventListener('pointerup', releasePointer);
   stage.addEventListener('pointercancel', releasePointer);
   stage.addEventListener('pointerleave', releasePointer);
 
-  if (note && !locatedProjects.length && projects.length) {
-    note.textContent = 'Project previews are ready. Add confirmed coordinates in the project config to place pins on the globe.';
-  }
   makeProjectIndex();
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(stage);
@@ -386,7 +382,10 @@ function initGlobe(root: HTMLElement) {
   }, { once: true });
 }
 
-document.querySelectorAll<HTMLElement>('[data-project-globe]:not([data-ready])').forEach((root) => {
-  root.dataset.ready = 'true';
-  initGlobe(root);
+// This module runs once per visit; bind again after each client-side navigation.
+document.addEventListener('astro:page-load', () => {
+  document.querySelectorAll<HTMLElement>('[data-project-globe]:not([data-ready])').forEach((root) => {
+    root.dataset.ready = 'true';
+    initGlobe(root);
+  });
 });

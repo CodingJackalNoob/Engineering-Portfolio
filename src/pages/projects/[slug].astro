@@ -3,6 +3,8 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
 import ImageLightbox from '../../components/ImageLightbox.astro';
+import ProjectTour from '../../components/ProjectTour.astro';
+import { tours } from '../../lib/tours';
 import ResponsiveMediaImage from '../../components/ResponsiveMediaImage.astro';
 import { render } from 'astro:content';
 import { getPublicProjects } from '../../lib/cms/public-content';
@@ -19,29 +21,31 @@ export async function getStaticPaths() {
 
 const { project } = Astro.props;
 const { Content, headings } = await render(project);
+const tour = tours[project.data.slug ?? project.id];
 const toc = headings.filter((heading) => heading.depth === 2 || heading.depth === 3);
 const formattedDate = project.data.date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 const mediaAssignments = await getGeneratedMediaAssignments();
 const projectCover = project.data.cmsId ? getMediaFieldAssignments(mediaAssignments, 'project', project.data.cmsId, 'cover')[0] : undefined;
+const hasCover = Boolean(projectCover || project.data.coverImage);
 const assignedGallery = project.data.cmsId ? getMediaFieldAssignments(mediaAssignments, 'project', project.data.cmsId, 'gallery') : [];
 const projectGallery = assignedGallery.length ? assignedGallery : project.data.images.map((image) => ({ mediaId: image.src, alt: image.alt, caption: image.caption, media: { url: image.src } }));
 ---
 
 <BaseLayout title={`${project.data.title} — Jainavaneeth Kumarashankar`} description={project.data.description} image={project.data.coverImage}>
   <Header />
-  <main id="main-content" class="wrap">
+  <main id="main-content">
     <article>
-      <header class="detail-hero">
-        <div class="eyebrow">// {project.data.category} / case study</div>
+      <header class="wrap page-head">
+        <p class="mono">{project.data.category}</p>
         <h1>{project.data.title}</h1>
         <p>{project.data.overview ?? project.data.description}</p>
-        <div class="article-meta"><span class:list={['status', project.data.status.toLowerCase().replace(' ', '-')] }>{project.data.status}</span><time datetime={project.data.date.toISOString()}>{formattedDate}</time>{project.data.updatedDate && <span>Updated {project.data.updatedDate.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</span>}</div>
-        <div class="tags">{project.data.technologies.map((technology) => <span class="tag">{technology}</span>)}</div>
-        <div class="cover">
-          {projectCover ? <button class="cover-image-button" type="button" data-gallery-open data-image-src={projectCover.media.url} data-image-alt={projectCover.alt || `${project.data.title} project cover`} aria-label={`Expand ${project.data.title} cover image`}><ResponsiveMediaImage assignment={projectCover} alt={projectCover.alt || `${project.data.title} project cover`} loading="eager" fetchpriority="high" sizes="(max-width: 760px) 100vw, 1180px" /></button> : project.data.coverImage ? <button class="cover-image-button" type="button" data-gallery-open data-image-src={project.data.coverImage} data-image-alt={project.data.coverAlt ?? `${project.data.title} project cover`} aria-label={`Expand ${project.data.title} cover image`}><img src={project.data.coverImage} alt={project.data.coverAlt ?? `${project.data.title} project cover`} fetchpriority="high" /></button> : <div class="media-fallback" aria-hidden="true">PROJECT RENDER / DOCUMENTATION IN PROGRESS</div>}
-        </div>
+        <div class="article-meta mono"><span class:list={['status', project.data.status.toLowerCase().replace(' ', '-')] }>{project.data.status}</span><time datetime={project.data.date.toISOString()}>{formattedDate}</time>{project.data.updatedDate && <span>Updated {project.data.updatedDate.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</span>}</div>
+        {hasCover && <div class="cover">
+          {projectCover ? <button class="cover-image-button" type="button" data-gallery-open data-image-src={projectCover.media.url} data-image-alt={projectCover.alt || `${project.data.title} project cover`} aria-label={`Expand ${project.data.title} cover image`}><ResponsiveMediaImage assignment={projectCover} alt={projectCover.alt || `${project.data.title} project cover`} loading="eager" fetchpriority="high" sizes="(max-width: 760px) 100vw, 1180px" /></button> : <button class="cover-image-button" type="button" data-gallery-open data-image-src={project.data.coverImage} data-image-alt={project.data.coverAlt ?? `${project.data.title} project cover`} aria-label={`Expand ${project.data.title} cover image`}><img src={project.data.coverImage} alt={project.data.coverAlt ?? `${project.data.title} project cover`} fetchpriority="high" /></button>}
+        </div>}
       </header>
-      <div class="detail-layout">
+      {tour && <ProjectTour tour={tour} title={project.data.title} />}
+      <div class="wrap detail-layout">
         <div class="article">
           <Content />
           {project.data.videoEmbed && <div class="video-embed"><iframe src={project.data.videoEmbed} title={`${project.data.title} video`} loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>}
@@ -53,7 +57,7 @@ const projectGallery = assignedGallery.length ? assignedGallery : project.data.i
           {project.data.futureImprovements && <section class="project-detail-section"><h2>Future improvements</h2><p>{project.data.futureImprovements}</p></section>}
         </div>
         <aside class="detail-aside" aria-label="Project reference">
-          {toc.length > 0 && <nav class="toc" aria-label="On this page"><strong class="eyebrow">On this page</strong><ul>{toc.map((heading) => <li><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ul></nav>}
+          {toc.length > 0 && <nav class="toc" aria-label="On this page"><strong class="mono">On this page</strong><ul>{toc.map((heading) => <li><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ul></nav>}
           <div class="aside-panel"><h2>Project record</h2><dl><dt>Category</dt><dd>{project.data.category}</dd><dt>Status</dt><dd>{project.data.status}</dd><dt>Started</dt><dd>{(project.data.startDate ?? project.data.date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</dd>{project.data.completionDate && <><dt>Completed</dt><dd>{project.data.completionDate.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</dd></>}</dl></div>
           <div class="aside-panel"><h2>Tools &amp; technologies</h2><div class="tags">{project.data.technologies.map((technology) => <span class="tag">{technology}</span>)}</div></div>
           {(project.data.links.github || project.data.links.documentation || project.data.links.video || project.data.links.external) && <div class="aside-panel"><h2>Resources</h2><div class="resource-links">
@@ -65,9 +69,9 @@ const projectGallery = assignedGallery.length ? assignedGallery : project.data.i
         </aside>
       </div>
     </article>
-    {projectGallery.length > 0 && <section class="detail-gallery"><div class="sec-head"><h2>Build documentation</h2><span class="sheet-no">PROJECT MEDIA</span></div><div class="grid">{projectGallery.map((image, index) => <figure class="card gallery-card" style="padding:12px"><button class="gallery-image-button" type="button" data-gallery-open data-image-src={image.media.url} data-image-alt={image.alt ?? ''} data-image-caption={image.caption ?? ''} aria-label={`Expand project image ${index + 1}: ${image.alt || project.data.title}`}>
+    {projectGallery.length > 0 && <section class="wrap block"><div class="sec-head"><h2>Build documentation</h2></div><div class="grid">{projectGallery.map((image, index) => <figure class="gallery-card"><button class="gallery-image-button" type="button" data-gallery-open data-image-src={image.media.url} data-image-alt={image.alt ?? ''} data-image-caption={image.caption ?? ''} aria-label={`Expand project image ${index + 1}: ${image.alt || project.data.title}`}>
       {'ownerType' in image ? <ResponsiveMediaImage assignment={image as PublicMediaAssignment} loading="lazy" sizes="(max-width: 760px) 100vw, 560px" /> : <img src={image.media.url} alt={image.alt ?? ''} loading="lazy" />}
-      <span class="gallery-expand-hint" aria-hidden="true">VIEW IMAGE ↗</span></button>{image.caption && <figcaption>{image.caption}</figcaption>}</figure>)}</div></section>}
+      <span class="gallery-expand-hint" aria-hidden="true">View image</span></button>{image.caption && <figcaption>{image.caption}</figcaption>}</figure>)}</div></section>}
   </main>
   <ImageLightbox title={`${project.data.title} image gallery`} />
   <Footer />

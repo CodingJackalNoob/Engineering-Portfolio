@@ -1,0 +1,30 @@
+---
+import type { Tour } from '../lib/tours';
+
+interface Props {
+  tour: Tour;
+  title: string;
+  href?: string;
+}
+
+const { tour, title, href } = Astro.props;
+---
+
+<section class="tour" data-tour={JSON.stringify(tour)} style={`--steps:${tour.steps.length}`} aria-label={`${title}: 3D walkthrough`}>
+  <div class="tour-stage">
+    <canvas aria-hidden="true"></canvas>
+    <p class="tour-name">{href ? <a href={href}>{title} <span aria-hidden="true">→</span></a> : title}{tour.note && <small>{tour.note}</small>}</p>
+    <ol class="tour-cards">
+      {tour.steps.map((step, index) => (
+        <li class:list={['tour-card', { 'is-active': index === 0 }]} data-tour-step>
+          <span class="mono">{String(index + 1).padStart(2, '0')} / {String(tour.steps.length).padStart(2, '0')}</span>
+          <h2>{step.title}</h2>
+          <p>{step.body}</p>
+        </li>
+      ))}
+    </ol>
+    <div class="tour-dots">
+      {tour.steps.map((step, index) => <button type="button" data-tour-dot={index} aria-label={`Go to: ${step.title}`} aria-current={index === 0 ? 'true' : 'false'}></button>)}
+    </div>
+  </div>
+</section>

@@ -2,6 +2,9 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
+import ProjectList from '../../components/ProjectList.astro';
+import ProjectTour from '../../components/ProjectTour.astro';
+import { tours } from '../../lib/tours';
 import { getPublicProjects } from '../../lib/cms/public-content';
 import '../../styles/global.css';
 
@@ -9,44 +12,29 @@ export const prerender = true;
 
 const projects = (await getPublicProjects()).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 const categoryList = ['Robotics', 'Mechanical Design', 'PCB Design', 'Embedded Systems', 'Software', 'Research & Experiments'];
-const categories = ['All', ...categoryList];
+// Only offer categories that have something in them.
+const categories = ['All', ...categoryList.filter((category) => projects.some((project) => project.data.category === category))];
+const toured = projects.find((project) => tours[project.data.slug ?? project.id]);
+const touredSlug = toured ? toured.data.slug ?? toured.id : '';
 ---
 
 <BaseLayout title="Projects — Jainavaneeth Kumarashankar" description="Engineering projects across robotics, mechanical design, embedded systems, PCB design, software, and research.">
   <Header />
-  <main id="main-content" class="wrap">
-    <section class="hero"><div class="eyebrow">// project index</div><h1>Built to move ideas forward.</h1><p>Mechanical builds, robotics, embedded systems, electronics, and software documented from concept to implementation.</p></section>
-    <section>
-      <div class="sec-head"><h2>Project archive</h2><span class="sheet-no">{projects.length.toString().padStart(2, '0')} STUDIES</span></div>
-      <div class="filters" aria-label="Filter projects by category">
-        {categories.map((category, index) => <button class:list={['filter-button', { active: index === 0 }]} data-project-filter={category} aria-pressed={index === 0 ? 'true' : 'false'} type="button">{category}</button>)}
-      </div>
-      {projects.length ? <div class="grid project-grid" id="project-grid">
-        {projects.map((project) => (
-          <article class="card project-card reveal" data-category={project.data.category} data-tilt-card>
-            <a class="card-link" href={`/projects/${project.data.slug ?? project.id}/`} aria-label={`View ${project.data.title} project`}>
-              <div class="project-media">{project.data.coverImage ? <img src={project.data.coverImage} alt={project.data.coverAlt ?? `${project.data.title} project`} loading="lazy" /> : <div class="media-fallback" aria-hidden="true">RENDER IN PROGRESS</div>}</div>
-              <div class="project-copy"><div class="card-top"><p class="eyebrow">{project.data.featured ? `Featured / ${project.data.category}` : project.data.category}</p><span class:list={['status', project.data.status.toLowerCase().replace(' ', '-')] }>{project.data.status}</span></div>
-                <h3>{project.data.title} <span aria-hidden="true">↗</span></h3><p>{project.data.description}</p>
-                <div class="tags">{project.data.technologies.map((technology) => <span class="tag">{technology}</span>)}</div>
-                <div class="article-meta" style="margin-top:16px"><time datetime={project.data.date.toISOString()}>{project.data.date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', timeZone: 'UTC' })}</time></div>
-              </div>
-            </a>
-          </article>
-        ))}
-      </div> : <div class="empty">No projects have been published.</div>}
+  <main id="main-content">
+    <header class="wrap page-head">
+      <h1>Projects</h1>
+      <p>Each build, from the first sketch to whatever state it’s in today.</p>
+    </header>
+    {toured && <ProjectTour tour={tours[touredSlug]} title={toured.data.title} href={`/projects/${touredSlug}/`} />}
+    <section class="wrap block">
+      <div class="sec-head"><h2>All projects</h2><span class="mono">{projects.length}</span></div>
+      {categories.length > 2 && (
+        <div class="filters" role="group" aria-label="Filter projects by category">
+          {categories.map((category, index) => <button class="filter-button" type="button" data-filter={category} aria-pressed={index === 0 ? 'true' : 'false'}>{category}</button>)}
+        </div>
+      )}
+      {projects.length ? <ProjectList projects={projects} /> : <p class="empty">No projects have been published.</p>}
     </section>
   </main>
   <Footer />
 </BaseLayout>
-
-<script>
-  const filterButtons = document.querySelectorAll<HTMLButtonElement>('[data-project-filter]');
-  const cards = document.querySelectorAll<HTMLElement>('[data-category]');
-  filterButtons.forEach((button) => button.addEventListener('click', () => {
-    filterButtons.forEach((item) => { item.classList.remove('active'); item.setAttribute('aria-pressed', 'false'); });
-    button.classList.add('active'); button.setAttribute('aria-pressed', 'true');
-    const category = button.dataset.projectFilter;
-    cards.forEach((card) => { card.hidden = category !== 'All' && card.dataset.category !== category; });
-  }));
-</script>

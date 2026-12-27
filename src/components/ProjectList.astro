@@ -1,0 +1,39 @@
+---
+import ResponsiveMediaImage from './ResponsiveMediaImage.astro';
+import { getGeneratedMediaAssignments } from '../lib/cms/generated-settings';
+import { getMediaFieldAssignments } from '../lib/cms/media';
+import { tours } from '../lib/tours';
+import type { getPublicProjects } from '../lib/cms/public-content';
+
+interface Props {
+  projects: Awaited<ReturnType<typeof getPublicProjects>>;
+}
+
+const assignments = await getGeneratedMediaAssignments();
+const rows = Astro.props.projects.map(({ id, data }) => {
+  const slug = data.slug ?? id;
+  const cover = data.cmsId ? getMediaFieldAssignments(assignments, 'project', data.cmsId, 'cover')[0] : undefined;
+  const image = data.coverImage ?? data.images[0]?.src;
+  const alt = cover?.alt || data.coverAlt || data.images[0]?.alt || `${data.title} project`;
+  return { slug, data, cover, image, alt };
+});
+---
+
+<ul class="work-list">
+  {rows.map(({ slug, data, cover, image, alt }) => (
+    <li class="work-row reveal" data-category={data.category}>
+      <a href={`/projects/${slug}/`}>
+        <div class="work-title">
+          <h3>{data.title}</h3>
+          <p>{data.description}</p>
+          <p class="mono work-meta"><span class:list={['status', data.status.toLowerCase().replace(' ', '-')]}>{data.status}</span><span>{data.category}</span><time datetime={data.date.toISOString()}>{data.date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', timeZone: 'UTC' })}</time>{tours[slug] && <span>3D walkthrough</span>}</p>
+        </div>
+        {cover
+          ? <ResponsiveMediaImage assignment={cover} alt={alt} sizes="(max-width: 760px) 100vw, 360px" />
+          : image
+            ? <img src={image} alt={alt} loading="lazy" />
+            : <span class="work-arrow" aria-hidden="true">→</span>}
+      </a>
+    </li>
+  ))}
+</ul>

@@ -6,7 +6,7 @@ interface Props {
 const { title } = Astro.props;
 ---
 
-<dialog class="image-lightbox" data-image-lightbox aria-label={title}>
+<dialog class="image-lightbox" data-lenis-prevent data-image-lightbox aria-label={title}>
   <div class="lightbox-frame">
     <div class="lightbox-toolbar">
       <p class="lightbox-label">{title}</p>

@@ -53,6 +53,10 @@ Place project images in `public/images/projects/<slug>/`, then reference them fr
 For cover and gallery metadata, use paths such as `/images/projects/wizard-chess/cover.jpg`.
 Always provide a meaningful `alt` text. Missing cover images are handled with a non-placeholder label instead of a broken image.
 
+## 3D scroll walkthroughs
+
+A project gets a scroll-driven walkthrough when `src/lib/tours/index.ts` has an entry for its slug. Each step names the parts to highlight, a camera direction, and optional exploded offsets. `model` is either `procedural:<name>` (built in code under `src/scripts/tour/`) or a `.glb` URL under `public/models/`, whose object names are the part ids. The Wizard Chess model is an illustrative placeholder, not build CAD. The first project with a tour is also featured on `/projects/`.
+
 ## Publishing a blog post
 
 1. Create `content/blog/<slug>.mdx`.

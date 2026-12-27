@@ -3,6 +3,8 @@ import { getPublicArticles, getPublicProjects } from '../lib/cms/public-content'
 
 export const prerender = true;
 
+const origin = (import.meta.env.PUBLIC_SITE_URL || 'https://engineering-portfolio.vercel.app').replace(/\/$/, '');
+
 export const GET: APIRoute = async () => {
   const projects = await getPublicProjects();
   const posts = (await getPublicArticles()).filter((post) => !post.data.draft);
@@ -17,7 +19,7 @@ export const GET: APIRoute = async () => {
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((url) => `  <url><loc>https://engineering-portfolio.vercel.app${url}</loc></url>`).join('\n')}
+${urls.map((url) => `  <url><loc>${origin}${url}</loc></url>`).join('\n')}
 </urlset>`;
 
   return new Response(xml, {

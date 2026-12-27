@@ -4,6 +4,7 @@ import path from 'node:path';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import ProjectList from '../components/ProjectList.astro';
 import ProjectGlobe from '../components/ProjectGlobe.astro';
 import ResponsiveMediaImage from '../components/ResponsiveMediaImage.astro';
 import { getGeneratedAbout, getGeneratedMediaAssignments } from '../lib/cms/generated-settings';
@@ -18,8 +19,9 @@ const about = await getGeneratedAbout();
 const mediaAssignments = await getGeneratedMediaAssignments();
 const heroAssignment = getMediaFieldAssignments(mediaAssignments, 'page', 'home', 'hero')[0]
   ?? getMediaFieldAssignments(mediaAssignments, 'page', 'about', 'profile')[0];
-const localPortraitPath = path.join(process.cwd(), 'public', 'images', 'about', 'jai-portrait.png');
-const portraitSrc = about?.profilePhoto || (existsSync(localPortraitPath) ? '/images/about/jai-portrait.png' : undefined);
+// The committed jai-portrait.png is a render of the old placeholder, so only real photos count.
+const localPortrait = ['jai-portrait.jpg', 'jai-portrait.webp'].find((name) => existsSync(path.join(process.cwd(), 'public', 'images', 'about', name)));
+const portraitSrc = about?.profilePhoto || (localPortrait ? `/images/about/${localPortrait}` : undefined);
 const portraitAlt = about?.profilePhotoAlt || 'Portrait of Jai';
 const projects = (await getPublicProjects()).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 const inProgressProjects = projects.filter((project) => project.data.status === 'In Progress');
@@ -44,153 +46,62 @@ const globeProjects = projects.map((project) => {
 });
 const moments = getMediaFieldAssignments(mediaAssignments, 'page', 'home', 'moments')
   .filter((moment) => moment.displaySettings.visible !== false);
-
-// Add an image under public/images/about and set src to its public URL when one is ready.
-const photoSlots = [
-  { title: 'Robotics days', filename: 'robotics-competition.jpg', src: '', alt: '' },
-  { title: 'At the workbench', filename: 'workbench.jpg', src: '', alt: '' },
-  { title: 'Things in progress', filename: 'design-process.jpg', src: '', alt: '' },
-  { title: 'Team moments', filename: 'team-and-outreach.jpg', src: '', alt: '' },
-  { title: 'The little details', filename: 'everyday-moments.jpg', src: '', alt: '' },
-];
 ---
 
 <BaseLayout title="Jainavaneeth Kumarashankar — Engineering Portfolio" description="A personal engineering portfolio by Jainavaneeth Kumarashankar, exploring robotics, mechanical design, embedded systems, electronics, and software.">
   <Header />
-  <main id="main-content" class="wrap home-page">
-    <section class="home-hero atlas-home-hero">
-      <header class="atlas-hero-heading">
-        <div class="eyebrow">// curious by design · learning by building</div>
-        <p class="home-name">Jainavaneeth Kumarashankar <span>ASPIRING ENGINEER</span></p>
-        <h1 class="atlas-sr-only">Engineering portfolio by Jainavaneeth Kumarashankar</h1>
-      </header>
-      <div class="atlas-hero-stage">
-        <div class="atlas-profile-column">
-          <figure class:list={['home-hero-visual', 'atlas-portrait', { 'atlas-portrait--image': Boolean(portraitSrc) }]}>
-            {heroAssignment
-              ? <ResponsiveMediaImage assignment={heroAssignment} loading="eager" fetchpriority="high" sizes="(max-width: 680px) 78vw, 440px" />
-              : portraitSrc
-              ? <img src={portraitSrc} alt={portraitAlt} fetchpriority="high" />
-              : <div class="home-portrait-placeholder" role="img" aria-label="Portrait placeholder. Add jai-portrait.jpg to public/images/about."><span>JK</span></div>}
-            <figcaption class="home-portrait-caption">
-              <span class="eyebrow">MECHANICAL + EMBEDDED SYSTEMS</span>
-              <strong>Jai<span aria-hidden="true">.</span></strong>
-            </figcaption>
-          </figure>
-          <nav class="home-actions atlas-profile-actions" aria-label="Explore the portfolio">
-            <a class="button primary" data-magnetic href="/projects/">Explore projects <span aria-hidden="true">↗</span></a>
-            <a class="button" data-magnetic href="/blog/">Engineering journal <span aria-hidden="true">↗</span></a>
-            <a class="home-about-link" href="/about/">A little about me <span aria-hidden="true">→</span></a>
-          </nav>
-          <nav class="home-contact-links atlas-profile-links" aria-label="Contact and profile links">
-            <span class="home-contact-label">FIND ME</span>
-            <a href="https://docs.google.com/document/d/15bTIqRBPBd6BytwSrfBseb7gckVknX4qZqFh-7cwzYg/edit?tab=t.0" target="_blank" rel="noopener noreferrer">Resume <span aria-hidden="true">↗</span></a>
-            <a href="https://github.com/CodingJackalNoob" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
-            <a href="mailto:jainavaneeth@gmail.com">Email <span aria-hidden="true">↗</span></a>
-          </nav>
+  <main id="main-content">
+    <section class="wrap home-hero">
+      <h1 class="home-title" aria-label="Jainavaneeth Kumarashankar"><span>Jainavaneeth</span><span>Kumarashankar</span></h1>
+      <div class="home-intro">
+        <p>I’m an aspiring engineer working on mechanisms, electronics and the firmware that ties them together. This is where I write down what I build.</p>
+        <div class="button-row">
+          <a class="button primary" href="/projects/">See the projects</a>
+          <a class="button" href="/about/">About me</a>
         </div>
-        <ProjectGlobe projects={globeProjects} />
       </div>
-      <div class="hero-bottom-note"><span>AN OPEN NOTEBOOK, NOT A FINISHED BLUEPRINT</span><span aria-hidden="true">SCROLL TO EXPLORE ↓</span></div>
+      {(heroAssignment || portraitSrc) && (
+        <figure class="home-portrait">
+          {heroAssignment
+            ? <ResponsiveMediaImage assignment={heroAssignment} loading="eager" fetchpriority="high" sizes="(max-width: 760px) 100vw, 420px" />
+            : <img src={portraitSrc} alt={portraitAlt} fetchpriority="high" />}
+        </figure>
+      )}
     </section>
-    <div class="home-photo-strip" aria-label="Personal photo collection">
-      <div class="photo-strip-heading">
-        <div>
-          <span class="eyebrow">// LITTLE MOMENTS, BIG BUILDS</span>
-          <p>{moments.length ? `${moments.length} moments from the workbench` : 'Moments from the workbench.'}</p>
+
+    <section class="wrap block" aria-labelledby="home-projects-title">
+      <div class="sec-head"><h2 id="home-projects-title">On the bench</h2><a class="mono" href="/projects/">All projects →</a></div>
+      {projectCards.length ? <ProjectList projects={projectCards} /> : <p class="empty">Project notes are on the way.</p>}
+    </section>
+
+    {moments.length > 0 && (
+      <section class="home-photo-strip" aria-label="Photos from the workbench">
+        <div class="wrap sec-head"><h2>Little moments</h2><button class="text-button mono" type="button" aria-pressed="false" aria-controls="photo-track" data-photo-motion-toggle>Pause photos</button></div>
+        <div class="photo-marquee">
+          <div class="photo-track" id="photo-track">
+            {[false, true].map((duplicate) => (
+              <div class="photo-group" aria-hidden={duplicate ? 'true' : undefined}>
+                {moments.map((moment, index) => {
+                  const title = typeof moment.displaySettings.title === 'string' ? moment.displaySettings.title : `Moment ${index + 1}`;
+                  const date = typeof moment.displaySettings.date === 'string' ? moment.displaySettings.date : '';
+                  return (
+                    <figure class="photo-card">
+                      <ResponsiveMediaImage assignment={moment} loading="lazy" sizes="260px" />
+                      <figcaption><strong>{title}</strong>{date && <time>{date}</time>}{moment.caption && <span>{moment.caption}</span>}</figcaption>
+                    </figure>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
         </div>
-        <button class="photo-motion-toggle" type="button" aria-pressed="false" aria-controls="photo-track" data-photo-motion-toggle>Pause photos</button>
-      </div>
-      <div class="photo-marquee">
-        <div class="photo-track" id="photo-track">
-          {moments.length ? [false, true].map((duplicate) => (
-            <div class="photo-group" aria-hidden={duplicate ? 'true' : undefined}>
-              {moments.map((moment, index) => {
-                const title = typeof moment.displaySettings.title === 'string' ? moment.displaySettings.title : `Moment ${index + 1}`;
-                const date = typeof moment.displaySettings.date === 'string' ? moment.displaySettings.date : '';
-                return (
-                <figure class="photo-card reveal">
-                  <ResponsiveMediaImage assignment={moment} loading="lazy" sizes="190px" />
-                  <figcaption><strong>{title}</strong>{date && <time>{date}</time>}{moment.caption && <span>{moment.caption}</span>}</figcaption>
-                </figure>
-                );
-              })}
-            </div>
-          )) : [false, true].map((duplicate) => (
-            <div class="photo-group" aria-hidden={duplicate ? 'true' : undefined}>
-              {photoSlots.map((photo, index) => (
-                <figure class="photo-card reveal">
-                  <div class="photo-placeholder" role="img" aria-label={`Photo placeholder: ${photo.title}`}>
-                    <span class="placeholder-index">SNAPSHOT / {String(index + 1).padStart(2, '0')}</span>
-                    <span class="placeholder-cross" aria-hidden="true">+</span>
-                    <span class="placeholder-add">ADD YOUR PHOTO</span>
-                    <span class="placeholder-file">{photo.filename}</span>
-                  </div>
-                  <figcaption><strong>{photo.title}</strong></figcaption>
-                </figure>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-    <section class="home-projects-section" aria-labelledby="home-projects-title">
-      <div class="home-projects-heading">
-        <div>
-          <p class="eyebrow">// FROM SNAPSHOTS TO SYSTEMS</p>
-          <h2 id="home-projects-title">Projects from the workbench.</h2>
-        </div>
-        <a class="text-link" href="/projects/">Browse all projects <span aria-hidden="true">↗</span></a>
-      </div>
-      {projectCards.length ? (
-        <div class="home-project-grid">
-          {projectCards.map((project) => {
-            const projectCover = project.data.cmsId
-              ? getMediaFieldAssignments(mediaAssignments, 'project', project.data.cmsId, 'cover')[0]
-              : undefined;
-            const projectImage = projectCover?.media.url ?? project.data.coverImage ?? project.data.images[0]?.src;
-            const projectImageAlt = projectCover?.alt || (project.data.coverImage
-              ? project.data.coverAlt ?? `${project.data.title} project`
-              : project.data.images[0]?.alt ?? `${project.data.title} project`);
-            return (
-              <article class="card project-card home-project-card reveal" data-tilt-card>
-                <a class="card-link" href={`/projects/${project.data.slug ?? project.id}/`} aria-label={`View ${project.data.title} project`}>
-                  <div class="project-media">
-                    {projectImage
-                      ? projectCover
-                        ? <ResponsiveMediaImage assignment={projectCover} alt={projectImageAlt} loading="lazy" sizes="(max-width: 680px) 100vw, (max-width: 900px) 85vw, 50vw" />
-                        : <img src={projectImage} alt={projectImageAlt} loading="lazy" />
-                      : <div class="media-fallback project-image-placeholder" aria-hidden="true">PROJECT PHOTO SLOT</div>}
-                  </div>
-                  <div class="project-copy">
-                    <div class="card-top">
-                      <p class="eyebrow">{project.data.category}</p>
-                      <span class:list={['status', project.data.status.toLowerCase().replace(' ', '-')] }>{project.data.status}</span>
-                    </div>
-                    <h3>{project.data.title} <span aria-hidden="true">↗</span></h3>
-                    <p>{project.data.description}</p>
-                    <div class="tags">{project.data.technologies.map((technology) => <span class="tag">{technology}</span>)}</div>
-                  </div>
-                </a>
-              </article>
-            );
-          })}
-        </div>
-      ) : <div class="empty">Project notes are on the way.</div>}
+      </section>
+    )}
+
+    <section class="wrap block" aria-labelledby="globe-title">
+      <div class="sec-head"><h2 id="globe-title">Where it happens</h2></div>
+      <ProjectGlobe projects={globeProjects} />
     </section>
   </main>
   <Footer />
 </BaseLayout>
-
-<script>
-  document.addEventListener('click', (event) => {
-    if (!(event.target instanceof Element)) return;
-    const button = event.target.closest<HTMLButtonElement>('[data-photo-motion-toggle]');
-    const track = document.querySelector<HTMLElement>('#photo-track');
-    if (!button || !track) return;
-
-    const paused = track.classList.toggle('is-paused');
-    button.setAttribute('aria-pressed', String(paused));
-    button.textContent = paused ? 'Resume photos' : 'Pause photos';
-  });
-</script>
