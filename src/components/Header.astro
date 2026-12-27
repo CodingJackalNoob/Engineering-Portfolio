@@ -1,4 +1,6 @@
 ---
+import Gear from './gears/Gear.astro';
+
 const pathname = Astro.url.pathname;
 const links = [
   { href: '/', label: 'Home' },
@@ -11,6 +13,7 @@ const links = [
 <header class="site-header">
   <div class="nav-shell">
     <a class="brand" href="/" aria-label="Jainavaneeth Kumarashankar home">
+      <Gear teeth={12} hub={0.5} spokes={0} bore={2.2} class="brand-gear" />
       <span class="brand-name">Jainavaneeth Kumarashankar</span>
       <span class="brand-caption">Mechanical + embedded</span>
     </a>
@@ -19,7 +22,7 @@ const links = [
     </button>
     <nav id="primary-nav" class="primary-nav" aria-label="Primary navigation">
       {links.map((link) => (
-        <a href={link.href} aria-current={pathname === link.href || (link.href !== '/' && pathname.startsWith(link.href)) ? 'page' : undefined}>{link.label}</a>
+        <a href={link.href} aria-current={pathname === link.href || (link.href !== '/' && pathname.startsWith(link.href)) ? 'page' : undefined}><span class="nav-pill" aria-hidden="true"></span><span>{link.label}</span></a>
       ))}
     </nav>
   </div>

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Tour, Vec3 } from '../../lib/tours';
-import { buildWizardChess, type TourModel } from './wizard-chess';
+import { tourTravel } from '../../lib/tours/scroll';
+import { buildWizardChess, type TourModel, type VoiceState } from './wizard-chess';
 
 const builders: Record<string, () => TourModel> = { 'wizard-chess': buildWizardChess };
 
@@ -19,6 +20,32 @@ async function loadModel(source: string): Promise<TourModel> {
   gltf.scene.scale.multiplyScalar(scale);
   gltf.scene.position.copy(bounds.getCenter(new THREE.Vector3()).multiplyScalar(-scale));
   return { root: new THREE.Group().add(gltf.scene) };
+}
+
+/** Drives the microphone, transcript and square readout beside the model. */
+function bindVoicePanel(panel: HTMLElement) {
+  const bars = [...panel.querySelectorAll<HTMLElement>('[data-voice-bars] i')];
+  const phrase = panel.querySelector<HTMLElement>('[data-voice-phrase]')!;
+  const squares = panel.querySelectorAll<HTMLElement>('[data-voice-square]');
+  const track = panel.querySelector<HTMLElement>('[data-voice-track]')!;
+  let shown = '';
+  return (voice: VoiceState, time: number) => {
+    if (shown !== voice.phrase) {
+      shown = voice.phrase;
+      phrase.replaceChildren(...voice.phrase.split(' ').map((word) => Object.assign(document.createElement('span'), { textContent: word })));
+      squares[0].textContent = voice.from;
+      squares[1].textContent = voice.to;
+    }
+    bars.forEach((bar, index) => {
+      const shape = Math.sin((index / (bars.length - 1)) * Math.PI);
+      const wave = Math.abs(Math.sin(time * 11 + index * 0.9) * Math.sin(time * 6.3 - index * 0.47));
+      bar.style.transform = `scaleY(${(0.07 + voice.level * shape * (0.25 + wave * 0.75)).toFixed(3)})`;
+    });
+    const words = phrase.children;
+    for (let index = 0; index < words.length; index += 1) words[index].classList.toggle('is-heard', voice.heard > (index + 0.6) / words.length);
+    panel.classList.toggle('is-parsed', voice.heard >= 1);
+    track.style.transform = `scaleX(${voice.moved.toFixed(3)})`;
+  };
 }
 
 /** Binds one scroll tour. Resolves to a cleanup function. */
@@ -44,21 +71,25 @@ export async function mountTour(section: HTMLElement, signal: AbortSignal) {
   const parts = tour.parts.flatMap((id) => {
     const object = model.root.getObjectByName(id);
     if (!object) { console.warn(`Tour part "${id}" is not in the model.`); return []; }
-    const materials: THREE.Material[] = [];
+    // One clone per part, so fading one part never fades another that shares a material.
+    // A model may read or drive a material later, so ones it owns outright are kept.
+    const clones = new Map<THREE.Material, THREE.Material>();
+    const own = (source: THREE.Material) => {
+      let material = clones.get(source);
+      if (!material) {
+        material = source.userData.baseOpacity === undefined ? source.clone() : source;
+        material.userData.baseOpacity ??= source.opacity;
+        material.transparent = true;
+        clones.set(source, material);
+      }
+      return material;
+    };
     object.traverse((child) => {
       const mesh = child as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      // Clone so fading one part never fades another that shares a material.
-      mesh.material = Array.isArray(mesh.material) ? mesh.material.map((item) => item.clone()) : mesh.material.clone();
-      for (const material of [mesh.material].flat()) { material.transparent = true; materials.push(material); }
-      for (const line of mesh.children) {
-        const outline = line as THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
-        if (!outline.isLineSegments) continue;
-        outline.material = outline.material.clone();
-        outline.material.userData.baseOpacity = outline.material.opacity;
-        materials.push(outline.material);
-      }
+      if (!mesh.material) return;
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
     });
+    const materials = [...clones.values()];
     return [{ id, object, materials, home: object.position.clone(), bounds: new THREE.Box3().setFromObject(object), opacity: 1 }];
   });
 
@@ -90,7 +121,7 @@ export async function mountTour(section: HTMLElement, signal: AbortSignal) {
     camera.aspect = width / height;
     // Keep the model clear of the text card: beside it when wide, above it when narrow.
     if (width > 860) camera.setViewOffset(width, height, -width * 0.17, 0, width, height);
-    else camera.setViewOffset(width, height, 0, height * 0.18, width, height);
+    else camera.setViewOffset(width, height, 0, height * 0.155, width, height);
   };
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(canvas);
@@ -105,11 +136,18 @@ export async function mountTour(section: HTMLElement, signal: AbortSignal) {
   const target = new THREE.Vector3();
   const direction = new THREE.Vector3();
   const next = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  const pointer = new THREE.Vector2();
+  const look = new THREE.Vector2();
+  section.addEventListener('pointermove', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    pointer.set((event.clientX / window.innerWidth) * 2 - 1, (event.clientY / window.innerHeight) * 2 - 1);
+  }, { signal, passive: true });
+  const panel = section.querySelector<HTMLElement>('[data-voice]');
+  const showVoice = panel && bindVoicePanel(panel);
 
   const scrollProgress = () => {
-    const box = section.getBoundingClientRect();
-    const travel = box.height - window.innerHeight;
-    return travel > 0 ? THREE.MathUtils.clamp(-box.top / travel, 0, 1) : 0;
+    return THREE.MathUtils.clamp(-section.getBoundingClientRect().top / tourTravel(section), 0, 1);
   };
 
   const render = (now: number) => {
@@ -143,26 +181,39 @@ export async function mountTour(section: HTMLElement, signal: AbortSignal) {
       );
       const wanted = !focus.length || focus.includes(part.id) ? 1 : 0.13;
       part.opacity = reduced.matches ? wanted : THREE.MathUtils.damp(part.opacity, wanted, 7, dt);
+      if (Math.abs(part.opacity - wanted) < 0.004) part.opacity = wanted;
       for (const material of part.materials) {
-        material.opacity = part.opacity * (material.userData.baseOpacity ?? 1);
-        material.depthWrite = part.opacity > 0.5;
+        const opacity = part.opacity * material.userData.baseOpacity;
+        material.opacity = opacity;
+        // Solid parts render in the opaque pass; sorting them as glass made faces flicker.
+        material.transparent = opacity < 1;
+        material.depthWrite = opacity > 0.5;
       }
     }
 
     const running = tour.steps[current].animate && !reduced.matches ? 1 : 0;
     strength = THREE.MathUtils.damp(strength, running, 5, dt);
     clock = strength > 0.01 ? clock + dt : 0;
-    model.animate?.(clock, strength);
+    const voice = model.animate?.(clock, strength);
+    if (voice && running) showVoice?.(voice, clock);
 
     target.lerpVectors(shots[from].target, shots[to].target, blend);
     direction.lerpVectors(shots[from].direction, shots[to].direction, blend).normalize();
     const narrow = width > 860 ? 1.12 : Math.max(1, 1.05 / camera.aspect);
-    const distance = THREE.MathUtils.lerp(shots[from].distance, shots[to].distance, blend) * narrow;
+    const distance = shots[from].distance * (shots[to].distance / shots[from].distance) ** blend * narrow;
+    // A little parallax keeps held shots alive.
+    look.x = THREE.MathUtils.damp(look.x, reduced.matches ? 0 : pointer.x, 3, dt);
+    look.y = THREE.MathUtils.damp(look.y, reduced.matches ? 0 : pointer.y, 3, dt);
+    direction.applyAxisAngle(up, look.x * -0.16);
+    direction.y += look.y * 0.09;
+    direction.normalize();
     camera.position.copy(target).add(next.copy(direction).multiplyScalar(distance));
     camera.lookAt(target);
     renderer.render(scene, camera);
   };
 
+  // Compile up front so the first scroll doesn't stutter.
+  renderer.compile(scene, camera);
   const visibility = new IntersectionObserver(([entry]) => {
     cancelAnimationFrame(frame);
     frame = 0;

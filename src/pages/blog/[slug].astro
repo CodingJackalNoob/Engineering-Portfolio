@@ -20,7 +20,7 @@ export async function getStaticPaths() {
 const { post } = Astro.props;
 const { Content, headings } = await render(post);
 const toc = headings.filter((heading) => heading.depth === 2 || heading.depth === 3);
-const readingTime = post.data.readingTime ?? 5;
+const readingTime = post.data.readingTime ?? Math.max(1, Math.round((post.body ?? '').split(/\s+/).length / 220));
 const dateLabel = (date: Date) => date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 const mediaAssignments = await getGeneratedMediaAssignments();
 const articleCover = post.data.cmsId ? getMediaFieldAssignments(mediaAssignments, 'article', post.data.cmsId, 'cover')[0] : undefined;

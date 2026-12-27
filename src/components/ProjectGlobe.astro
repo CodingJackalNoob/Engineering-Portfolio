@@ -1,61 +1,64 @@
 ---
-interface GlobeProject {
-  id: string;
-  slug: string;
-  title: string;
-  category: string;
-  description: string;
-  technologies: string[];
-  image: string;
-  imageAlt: string;
-  categories: string[];
-  location: { latitude: number; longitude: number } | null;
-  href: string;
-}
+import Gear from './gears/Gear.astro';
+import { placeTrain } from '../lib/gears';
+import type { toGlobeProject } from '../lib/globe/project-config';
 
 interface Props {
-  projects: GlobeProject[];
+  projects: ReturnType<typeof toGlobeProject>[];
 }
 
 const { projects } = Astro.props;
-const categories = [
-  { id: 'all', label: 'All' },
+const groups = [
   { id: 'mechanism', label: 'Mechanical' },
   { id: 'signal', label: 'Electronics' },
-  { id: 'system', label: 'Both' },
-];
+].filter(({ id }) => projects.some((project) => project.categories.includes(id)) && projects.some((project) => !project.categories.includes(id)));
+const [ring, pinion, idler] = placeTrain([{ teeth: 84 }, { teeth: 18, with: 0, angle: 148 }, { teeth: 12, with: 1, angle: 80 }], 1);
 ---
 
-<section class="project-globe" data-project-globe data-projects={JSON.stringify(projects)} aria-label="Interactive project globe">
-  <header class="globe-heading">
-    <span class="mono">Project map</span>
-    <span class="mono">Drag to rotate</span>
-  </header>
-  <div class="globe-stage">
-    <canvas class="globe-canvas" data-globe-canvas aria-hidden="true"></canvas>
-    <div class="globe-pin-layer" data-globe-pin-layer aria-label="Project locations"></div>
-    <div class="globe-coordinate-readout" data-globe-readout aria-live="polite"></div>
-    <article class="globe-postcard" data-globe-postcard hidden aria-live="polite">
-      <button class="globe-postcard-close" type="button" data-globe-close aria-label="Close project preview">×</button>
-      <div class="globe-postcard-image" data-globe-card-image hidden></div>
-      <div class="globe-postcard-copy">
-        <span class="globe-card-kicker" data-globe-card-category></span>
-        <h3 data-globe-card-title></h3>
-        <p data-globe-card-description></p>
-        <div class="globe-card-tags" data-globe-card-tags></div>
-        <a class="globe-card-link" data-globe-card-link>Open project <span aria-hidden="true">↗</span></a>
+<div class="globe" data-project-globe>
+  <div class="globe-dial" data-globe-dial>
+    <Gear teeth={84} ring phase={ring.phase} direction={ring.direction} class="globe-ring" />
+    {[pinion, idler].map((gear, index) => (
+      <div class={`crank globe-pinion-${index}`} data-crank style={`--x:${gear.x.toFixed(3)};--y:${gear.y.toFixed(3)};--size:${gear.teeth + 2.4}`}>
+        <Gear teeth={gear.teeth} phase={gear.phase} direction={gear.direction} hub={0.4} spokes={index ? 0 : 5} bore={index ? 2 : 1.4} />
       </div>
-    </article>
+    ))}
+    <canvas aria-hidden="true"></canvas>
+    <div class="globe-pins">
+      {projects.map((project) => (
+        <a class="globe-pin is-behind" href={project.href} data-globe-pin={project.id} data-latitude={project.pin.latitude} data-longitude={project.pin.longitude} data-groups={project.categories.join(' ')}>
+          <svg viewBox="-14 -40 28 42" aria-hidden="true"><path d="M0 0C-3-9-12-15-12-26A12 12 0 1 1 12-26C12-15 3-9 0 0Z" /><circle cy="-26" r="4.6" /></svg>
+          <span>{project.title}</span>
+        </a>
+      ))}
+    </div>
   </div>
-  <footer class="globe-controls">
-    <nav class="globe-filters" aria-label="Filter project categories">
-      {categories.map((category, index) => <button type="button" data-globe-filter={category.id} aria-pressed={index === 0 ? 'true' : 'false'}>{category.label}</button>)}
-    </nav>
-    {projects.some((project) => project.location) && <p class="globe-location-note">Select a pin to open that project.</p>}
-  </footer>
-  <nav class="globe-project-index" data-globe-project-index aria-label="Projects on the globe"></nav>
-</section>
 
-<script>
-  import '../scripts/project-globe';
-</script>
+  <div class="globe-side">
+    {projects.length > 1 && (
+      <div class="globe-choices">
+        {groups.length > 0 && (
+          <div class="globe-filters" role="group" aria-label="Filter pins">
+            {[{ id: 'all', label: 'All' }, ...groups].map(({ id, label }, index) => <button type="button" class="filter-button" data-globe-filter={id} aria-pressed={index === 0 ? 'true' : 'false'}>{label}</button>)}
+          </div>
+        )}
+        <div role="group" aria-label="Show a project on the globe">
+          {projects.map((project, index) => <button type="button" class="globe-choice" data-globe-choose={project.id} data-groups={project.categories.join(' ')} aria-pressed={index === 0 ? 'true' : 'false'}>{project.title}</button>)}
+        </div>
+      </div>
+    )}
+    <div aria-live="polite">
+      {projects.map((project, index) => (
+        <a class="globe-card" href={project.href} data-globe-card={project.id} hidden={index > 0}>
+          {project.image && <img src={project.image} alt={project.imageAlt} loading="lazy" />}
+          <span class="globe-card-copy">
+            <strong>{project.title}</strong>
+            <span>{project.description}</span>
+            {project.location && <span class="globe-card-place">{project.location.latitude.toFixed(2)}°, {project.location.longitude.toFixed(2)}°</span>}
+            <span class="globe-card-open">Open project</span>
+          </span>
+        </a>
+      ))}
+    </div>
+  </div>
+</div>

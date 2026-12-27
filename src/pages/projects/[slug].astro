@@ -37,7 +37,7 @@ const projectGallery = assignedGallery.length ? assignedGallery : project.data.i
     <article>
       <header class="wrap page-head">
         <p class="mono">{project.data.category}</p>
-        <h1>{project.data.title}</h1>
+        <h1 transition:name={`title-${project.data.slug ?? project.id}`}>{project.data.title}</h1>
         <p>{project.data.overview ?? project.data.description}</p>
         <div class="article-meta mono"><span class:list={['status', project.data.status.toLowerCase().replace(' ', '-')] }>{project.data.status}</span><time datetime={project.data.date.toISOString()}>{formattedDate}</time>{project.data.updatedDate && <span>Updated {project.data.updatedDate.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</span>}</div>
         {hasCover && <div class="cover">

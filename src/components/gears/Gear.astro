@@ -1,0 +1,36 @@
+---
+import { circle, gearOutline, gearWindows } from '../../lib/gears';
+
+interface Props {
+  teeth: number;
+  phase?: number;
+  direction?: 1 | -1;
+  /** Hub radius as a share of the pitch radius. */
+  hub?: number;
+  spokes?: number;
+  /** Cut everything inside the rim away (for the globe's ring). */
+  ring?: boolean;
+  bore?: number;
+  class?: string;
+  style?: string;
+}
+
+const { teeth, phase = 0, direction = 1, hub = 0.34, spokes = 5, ring = false, bore = 0, class: className, style } = Astro.props;
+const radius = teeth / 2;
+const rim = radius - 1.2 - Math.max(1.1, teeth * 0.035);
+const inner = radius * hub;
+const body = gearOutline(teeth)
+  + (ring ? circle(rim) : spokes && rim - inner > 1.5 ? gearWindows(inner, rim, spokes, Math.max(1.2, teeth * 0.055)) : '')
+  + (bore ? circle(bore) : '');
+const size = teeth + 2.4;
+---
+
+<svg
+  class:list={['gear', className]}
+  data-gear={teeth}
+  data-phase={phase.toFixed(4)}
+  data-direction={direction}
+  viewBox={`${-size / 2} ${-size / 2} ${size} ${size}`}
+  style={`--size:${size};transform:rotate(${phase.toFixed(4)}deg);${style ?? ''}`}
+  aria-hidden="true"
+><path d={body} fill-rule="evenodd" /></svg>

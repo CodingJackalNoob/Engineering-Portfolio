@@ -8,7 +8,12 @@ type ContentEntry = {
   };
 };
 
-function preferCmsEntries<T extends ContentEntry>(entries: T[]) {
+// Written by a successful dashboard sync. From then on the dashboard is the only
+// source, so a record unpublished there is not brought back by its repo copy.
+const synced = Object.keys(import.meta.glob('/content/.cms-generated/build.json')).length > 0;
+
+function preferCmsEntries<T extends ContentEntry>(all: T[]) {
+  const entries = synced ? all.filter((entry) => entry.data.cmsManaged) : all;
   const bySlug = new Map<string, T>();
   for (const entry of entries) {
     const slug = entry.data.slug ?? entry.id;

@@ -4,6 +4,8 @@
  * page elements is (re)initialised on `astro:page-load` and torn down before swap.
  */
 import Lenis from 'lenis';
+import { tourTravel } from '../lib/tours/scroll';
+import { initDrive } from './drive';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let page = new AbortController();
@@ -81,7 +83,7 @@ document.addEventListener('click', (event) => {
   if (dot) {
     const section = dot.closest<HTMLElement>('[data-tour]')!;
     const count = section.querySelectorAll('[data-tour-dot]').length;
-    const top = section.getBoundingClientRect().top + window.scrollY + (section.offsetHeight - window.innerHeight) * (Number(dot.dataset.tourDot) / (count - 1));
+    const top = section.getBoundingClientRect().top + window.scrollY + tourTravel(section) * (Number(dot.dataset.tourDot) / (count - 1));
     if (lenis) lenis.scrollTo(top, { duration: 1.2 });
     else window.scrollTo({ top });
     return;
@@ -138,7 +140,28 @@ function initReveals(signal: AbortSignal) {
   signal.addEventListener('abort', () => observer.disconnect());
 }
 
+/** Pulls a model's layers apart as it scrolls up the screen, and back together on the way down. */
+function initExploded(signal: AbortSignal) {
+  for (const stage of document.querySelectorAll<HTMLElement>('[data-exploded]')) {
+    const layers = [...stage.querySelectorAll<HTMLElement>('[data-lift]')];
+    const update = () => {
+      const box = stage.getBoundingClientRect();
+      if (box.bottom < 0 || box.top > window.innerHeight) return;
+      const raw = (window.innerHeight * 0.92 - (box.top + box.height / 2)) / (window.innerHeight * 0.5);
+      const t = Math.min(1, Math.max(0, raw));
+      const open = t * t * (3 - 2 * t);
+      for (const layer of layers) layer.style.transform = `translate3d(0,${(-Number(layer.dataset.lift) * open * box.width).toFixed(1)}px,0)`;
+    };
+    update();
+    if (reducedMotion.matches) continue;
+    window.addEventListener('scroll', update, { passive: true, signal });
+    window.addEventListener('resize', update, { passive: true, signal });
+  }
+}
+
 function initTours(signal: AbortSignal) {
+  const globe = document.querySelector<HTMLElement>('[data-project-globe]');
+  if (globe) void import('./project-globe').then(({ mountGlobe }) => { if (!signal.aborted) mountGlobe(globe, signal); });
   for (const section of document.querySelectorAll<HTMLElement>('[data-tour]')) {
     // three.js is only downloaded on pages that have a tour.
     import('./tour')
@@ -158,7 +181,9 @@ document.addEventListener('astro:page-load', () => {
   page = new AbortController();
   lenis?.start();
   lenis?.resize();
+  initDrive(page.signal);
   initReveals(page.signal);
+  initExploded(page.signal);
   initTours(page.signal);
   updateChrome();
 });

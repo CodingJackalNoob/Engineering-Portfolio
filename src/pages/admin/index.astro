@@ -2,6 +2,7 @@
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { getAdminSession } from '../../lib/admin/auth';
 import { createCmsClient } from '../../lib/cms/server';
+import { getBuildStatus, type BuildStatus } from '../../lib/cms/build-status';
 
 export const prerender = false;
 
@@ -11,6 +12,7 @@ if (!session.ok) return Astro.redirect('/admin/login/');
 const client = createCmsClient();
 let metrics: { projects: number; articles: number; drafts: number; activity: Array<{ action: string; content_type: string | null; content_slug: string | null; created_at: string }> } | null = null;
 let cmsUnavailable = !client;
+let buildStatus: BuildStatus | null = null;
 if (client) {
   const [projects, articles, drafts, activity] = await Promise.all([
     client.from('cms_content').select('id', { count: 'exact', head: true }).eq('content_type', 'project').eq('publication_state', 'published'),
@@ -20,6 +22,7 @@ if (client) {
   ]);
   cmsUnavailable = Boolean(projects.error || articles.error || drafts.error || activity.error);
   if (!cmsUnavailable) {
+    buildStatus = await getBuildStatus(client);
     metrics = {
       projects: projects.count ?? 0,
       articles: articles.count ?? 0,
@@ -43,15 +46,27 @@ if (client) {
       <div class="admin-date"><span class="admin-live-dot"></span> PRIVATE SESSION</div>
     </div>
 
-    <section class="admin-setup-card">
-      <div class="admin-setup-icon" aria-hidden="true">✳</div>
-      <div class="admin-setup-copy">
-        <p class="admin-kicker">{cmsUnavailable ? 'CMS / SETUP REQUIRED' : 'PRIVATE WORKSPACE / OWNER ACCESS'}</p>
-        <h2>{cmsUnavailable ? 'Connect your content database.' : 'Your portfolio at a glance.'}</h2>
-        <p>{cmsUnavailable ? 'Run the Supabase CMS migration and configure the server-only service role key to load live content and activity.' : 'Published records, drafts, and recent changes from your Supabase content store.'}</p>
-      </div>
-      <div class="admin-setup-status"><span class="admin-live-dot"></span> AUTHENTICATED</div>
-    </section>
+    {cmsUnavailable ? (
+      <section class="admin-setup-card">
+        <div class="admin-setup-copy">
+          <h2>Connect your content database.</h2>
+          <p>Run the Supabase CMS migration and configure the server-only service role key to load live content and activity.</p>
+        </div>
+      </section>
+    ) : (
+      <section class="admin-setup-card" data-sync>
+        <div class="admin-setup-copy">
+          <h2>{!buildStatus ? 'Could not check the public site.' : buildStatus.pending.length ? `${buildStatus.pending.length} ${buildStatus.pending.length === 1 ? 'change is' : 'changes are'} not on the public site yet.` : 'The public site is up to date.'}</h2>
+          <p>
+            {buildStatus?.pending.length ? `Waiting: ${buildStatus.pending.join(', ')}. ` : ''}
+            {buildStatus?.syncedAt ? <>Last built <time datetime={buildStatus.syncedAt} data-local-time>{new Date(buildStatus.syncedAt).toUTCString()}</time>.</> : 'This deployment was built without dashboard content.'}
+            {' '}Publishing rebuilds the site by itself, which usually takes a minute or two.
+          </p>
+          <p class="editor-message" role="status" aria-live="polite" data-sync-message></p>
+        </div>
+        <button class="admin-primary-button" type="button" data-sync-button>Rebuild site now</button>
+      </section>
+    )}
 
     <div class="admin-section-heading">
       <div><p class="admin-kicker">CONTENT OVERVIEW</p><h2>Portfolio records</h2></div>
@@ -87,3 +102,27 @@ if (client) {
     </div>
   </section>
 </AdminLayout>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('[data-sync-button]');
+  const message = document.querySelector<HTMLElement>('[data-sync-message]');
+  document.querySelectorAll<HTMLTimeElement>('[data-local-time]').forEach((time) => {
+    time.textContent = new Date(time.dateTime).toLocaleString();
+  });
+  button?.addEventListener('click', async () => {
+    if (!message) return;
+    button.disabled = true;
+    message.classList.remove('is-error');
+    message.textContent = 'Starting the rebuild…';
+    try {
+      const response = await fetch('/api/admin/deploy/', { method: 'POST' });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? 'The rebuild could not be started.');
+      message.textContent = 'Rebuild started. Reload this page in a couple of minutes to confirm it is live.';
+    } catch (error) {
+      message.textContent = error instanceof Error ? error.message : 'The rebuild could not be started.';
+      message.classList.add('is-error');
+      button.disabled = false;
+    }
+  });
+</script>

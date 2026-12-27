@@ -25,7 +25,7 @@ if (!supabaseUrl || !serviceRoleKey) {
 const headers = { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` };
 
 const query = new URL('/rest/v1/cms_content', supabaseUrl);
-query.searchParams.set('select', 'id,content_type,slug,data,body');
+query.searchParams.set('select', 'id,content_type,slug,data,body,updated_at');
 query.searchParams.set('publication_state', 'eq.published');
 query.searchParams.set('content_type', 'in.(project,article)');
 const response = await fetch(query, { headers });
@@ -41,7 +41,7 @@ for (const row of rows) {
 }
 
 const settingsQuery = new URL('/rest/v1/cms_settings', supabaseUrl);
-settingsQuery.searchParams.set('select', 'key,value');
+settingsQuery.searchParams.set('select', 'key,value,updated_at');
 settingsQuery.searchParams.set('key', 'in.(about,site)');
 const settingsResponse = await fetch(settingsQuery, { headers });
 if (!settingsResponse.ok) throw new Error(`Could not load CMS settings (${settingsResponse.status}): ${await settingsResponse.text()}`);
@@ -136,6 +136,12 @@ for (const row of settingsRows) {
     await writeFile(path.join(generatedSettings, `${row.key}.json`), JSON.stringify(row.value), 'utf8');
   }
 }
+// Lets the dashboard compare what this build contains with what is saved now.
+await writeFile(path.join(generatedSettings, 'build.json'), JSON.stringify({
+  syncedAt: new Date().toISOString(),
+  content: Object.fromEntries(rows.map((row) => [row.id, { slug: row.slug, updatedAt: row.updated_at }])),
+  settings: Object.fromEntries(settingsRows.map((row) => [row.key, row.updated_at])),
+}), 'utf8');
 await writeFile(path.join(generatedSettings, 'media.json'), JSON.stringify(generatedAssignments), 'utf8');
 
 for (const row of rows) {
@@ -150,7 +156,11 @@ for (const row of rows) {
   if (row.content_type === 'article') {
     body = body.replace(/!\[([^\]]*)\]\(cms-media:([0-9a-f-]{36})\)/gi, (_marker, markerAlt, mediaId) => {
       const assignment = generatedAssignments.find((item) => item.ownerType === 'article' && item.ownerId === row.id && item.fieldKey === 'inline' && item.mediaId === mediaId);
-      if (!assignment) throw new Error(`Inline article image ${mediaId} has no published Media Library assignment.`);
+      if (!assignment) {
+        // One missing image must not stop every other update from going live.
+        console.warn(`Skipped inline image ${mediaId} in "${row.slug}": it has no Media Library assignment.`);
+        return '';
+      }
       const alt = markerAlt || assignment.alt || '';
       const caption = assignment.caption ? `\n\n*${assignment.caption.replaceAll('*', '\\*')}*` : '';
       return `![${alt.replaceAll(']', '\\]')}](${assignment.media.url})${caption}`;

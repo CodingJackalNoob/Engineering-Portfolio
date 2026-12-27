@@ -30,9 +30,9 @@ Login attempts are limited in the Supabase database using an atomic PostgreSQL f
 
 1. Apply all SQL migrations in `supabase/migrations/` to the Supabase project, in filename order.
 2. Import the existing local MDX records once with `npm run cms:import`. This command uses `PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from the process environment and never overwrites an existing CMS record.
-3. Set `CMS_CONTENT_SOURCE=supabase` in the Vercel build environment. The build downloads only published rows into ignored, temporary Markdown files; existing local content stays in source control and matching imported CMS records take precedence at build time.
+3. Set `CMS_CONTENT_SOURCE=supabase` in the Vercel build environment. The build downloads only published rows into ignored, temporary Markdown files; existing local content stays in source control as a fallback for builds without the CMS. Once a build syncs, only dashboard records are shown, so unpublishing or deleting one really removes it.
 4. Create a Vercel deployment hook and set its URL as `VERCEL_DEPLOY_HOOK_URL`. Publishing or deleting an already-published record triggers a new static-site build.
-5. Set `CRON_SECRET` to a random secret of at least 32 characters so Vercel's scheduled-content endpoint can promote due articles. The Vercel Cron schedule is configured for every 15 minutes.
+5. Set `CRON_SECRET` to a random secret of at least 32 characters so Vercel's scheduled-content endpoint can promote due articles. The Vercel Cron schedule is configured to run once a day at 12:00 UTC, so a scheduled item goes live at the first run after its time.
 
 The admin API uses the Supabase service-role key only on the server and only after checking the signed owner session. Do not expose this key in any `PUBLIC_` variable or browser code.
 

@@ -4,9 +4,10 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "astro dev",
+    "dev": "npm run cms:sync || echo 'Dashboard sync failed; using local files.'; astro dev",
     "start": "astro dev",
     "build": "node scripts/sync-cms-content.mjs && astro check && astro build",
+    "cms:sync": "node scripts/sync-cms-content.mjs",
     "cms:import": "node scripts/import-existing-content.mjs",
     "preview": "astro preview"
   },

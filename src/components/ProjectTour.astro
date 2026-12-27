@@ -13,6 +13,7 @@ const { tour, title, href } = Astro.props;
 <section class="tour" data-tour={JSON.stringify(tour)} style={`--steps:${tour.steps.length}`} aria-label={`${title}: 3D walkthrough`}>
   <div class="tour-stage">
     <canvas aria-hidden="true"></canvas>
+    {tour.poster && <img class="tour-poster" src={tour.poster} alt={`${title} model`} loading="lazy" decoding="async" />}
     <p class="tour-name">{href ? <a href={href}>{title} <span aria-hidden="true">→</span></a> : title}{tour.note && <small>{tour.note}</small>}</p>
     <ol class="tour-cards">
       {tour.steps.map((step, index) => (
@@ -20,6 +21,13 @@ const { tour, title, href } = Astro.props;
           <span class="mono">{String(index + 1).padStart(2, '0')} / {String(tour.steps.length).padStart(2, '0')}</span>
           <h2>{step.title}</h2>
           <p>{step.body}</p>
+          {step.animate && (
+            <div class="voice" data-voice aria-hidden="true">
+              <div class="voice-bars" data-voice-bars>{Array.from({ length: 28 }, (_, bar) => <i style={`transform:scaleY(${(0.1 + 0.6 * Math.sin((bar / 27) * Math.PI) * Math.abs(Math.sin(bar * 1.9))).toFixed(2)})`}></i>)}</div>
+              <p class="voice-phrase" data-voice-phrase><span class="is-heard">Knight</span><span class="is-heard">to</span><span class="is-heard">f3</span></p>
+              <div class="voice-move"><b data-voice-square>g1</b><span><i data-voice-track></i></span><b data-voice-square>f3</b></div>
+            </div>
+          )}
         </li>
       ))}
     </ol>

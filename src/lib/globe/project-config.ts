@@ -1,7 +1,8 @@
 /**
- * Confirmed geographic coordinates for project globe pins, keyed by stable slug.
- * Leave a project out until its real location is known; the globe UI can still
- * preview it from the project list without implying a fabricated location.
+ * Confirmed coordinates for projects that aren't in the CMS, keyed by slug.
+ * CMS projects set latitude and longitude in the dashboard. Projects with
+ * neither still get a pin, spread out for legibility, and their preview never
+ * claims a place.
  */
 export const projectGlobeLocations: Record<string, { latitude: number; longitude: number }> = {};
 
@@ -17,7 +18,10 @@ export type GlobeProjectSource = {
   location?: { latitude: number; longitude: number };
 };
 
-export function toGlobeProject(project: GlobeProjectSource) {
+const spareLatitudes = [24, -14, 42, 6, -30, 54];
+
+export function toGlobeProject(project: GlobeProjectSource, index: number) {
+  const location = project.location ?? projectGlobeLocations[project.slug];
   const classification = `${project.category} ${project.technologies.join(' ')}`.toLowerCase();
   const categories = new Set<string>();
   if (/mechanical|robot|cad|mechanism|plotter|electromagnet/.test(classification)) categories.add('mechanism');
@@ -34,7 +38,8 @@ export function toGlobeProject(project: GlobeProjectSource) {
     image: project.image ?? '',
     imageAlt: project.imageAlt ?? `${project.title} project image`,
     categories: [...categories],
-    location: project.location ?? projectGlobeLocations[project.slug] ?? null,
+    location: location ?? null,
+    pin: location ?? { latitude: spareLatitudes[index % spareLatitudes.length], longitude: ((index * 137.5 + 10) % 360) - 180 },
     href: `/projects/${project.slug}/`,
   };
 }

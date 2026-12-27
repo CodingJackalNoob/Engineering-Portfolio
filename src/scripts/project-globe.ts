@@ -1,22 +1,10 @@
-type GlobeProject = {
-  id: string;
-  slug: string;
-  title: string;
-  category: string;
-  description: string;
-  technologies: string[];
-  image: string;
-  imageAlt: string;
-  categories: string[];
-  location: { latitude: number; longitude: number } | null;
-  href: string;
-};
+/** The project globe: the last gear in the page's drivetrain, with a pin per project. */
+import { follow, letGo, push } from './drive';
 
-type Point = { x: number; y: number; z: number };
 type GeoPoint = [number, number];
-
 const TAU = Math.PI * 2;
-const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+const RADIANS = Math.PI / 180;
+const RADIANS_PER_TOOTH = 0.05;
 
 // Low resolution geographic silhouettes keep the globe lightweight while giving
 // the blueprint sphere recognizable land masses. Coordinates are [latitude, longitude].
@@ -43,349 +31,211 @@ function containsGeoPoint(latitude: number, longitude: number, polygon: GeoPoint
   return inside;
 }
 
-function initGlobe(root: HTMLElement) {
-  const canvas = root.querySelector<HTMLCanvasElement>('[data-globe-canvas]');
-  const stage = root.querySelector<HTMLElement>('.globe-stage');
-  const pinLayer = root.querySelector<HTMLElement>('[data-globe-pin-layer]');
-  const projects = JSON.parse(root.dataset.projects ?? '[]') as GlobeProject[];
-  const locatedProjects = projects.filter((project) => project.location &&
-    Number.isFinite(project.location.latitude) && Math.abs(project.location.latitude) <= 90 &&
-    Number.isFinite(project.location.longitude) && Math.abs(project.location.longitude) <= 180);
-  const landDots: GeoPoint[] = [];
-  for (let latitude = -57; latitude <= 78; latitude += 3) {
-    for (let longitude = -180; longitude <= 180; longitude += 3) {
-      if (landmasses.some((polygon) => containsGeoPoint(latitude, longitude, polygon))) landDots.push([latitude, longitude]);
+const onSphere = (latitude: number, longitude: number) => {
+  const lat = latitude * RADIANS;
+  const lon = longitude * RADIANS;
+  return [Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)] as const;
+};
+
+const landDots: (readonly [number, number, number])[] = [];
+const gridLines: (readonly [number, number, number])[][] = [];
+
+function buildGeometry() {
+  if (landDots.length) return;
+  for (let latitude = -57; latitude <= 78; latitude += 2.5) {
+    // Even spacing on the sphere rather than on the map.
+    const step = 2.5 / Math.cos(latitude * RADIANS);
+    for (let longitude = -180; longitude < 180; longitude += step) {
+      if (landmasses.some((polygon) => containsGeoPoint(latitude, longitude, polygon))) landDots.push(onSphere(latitude, longitude));
     }
   }
-  if (!canvas || !stage || !pinLayer) return;
-  const context = canvas.getContext('2d');
-  if (!context) {
-    root.classList.add('globe-unavailable');
-    return;
-  }
-
-  const readout = root.querySelector<HTMLElement>('[data-globe-readout]');
-  const postcard = root.querySelector<HTMLElement>('[data-globe-postcard]');
-  const cardImage = root.querySelector<HTMLElement>('[data-globe-card-image]');
-  const cardCategory = root.querySelector<HTMLElement>('[data-globe-card-category]');
-  const cardTitle = root.querySelector<HTMLElement>('[data-globe-card-title]');
-  const cardDescription = root.querySelector<HTMLElement>('[data-globe-card-description]');
-  const cardTags = root.querySelector<HTMLElement>('[data-globe-card-tags]');
-  const cardLink = root.querySelector<HTMLAnchorElement>('[data-globe-card-link]');
-  const projectIndex = root.querySelector<HTMLElement>('[data-globe-project-index]');
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const markers = new Map<string, HTMLButtonElement>();
-  let width = 0;
-  let height = 0;
-  let radius = 0;
-  let rotation = -0.38;
-  let tilt = -0.16;
-  let pointerRotation = 0;
-  let targetPointerRotation = 0;
-  let targetPointerTilt = -0.16;
-  let pointerDown = false;
-  let lastX = 0;
-  let lastY = 0;
-  let selectedId = '';
-  let hoverId = '';
-  let postcardHovered = false;
-  let activeFilter = 'all';
-  let frame = 0;
-  let lastTime = 0;
-  let inView = true;
-
-  const projectCartesian = (x: number, y: number, z: number, spin = rotation, lean = tilt): Point => {
-    const x1 = x * Math.cos(spin) + z * Math.sin(spin);
-    const z1 = -x * Math.sin(spin) + z * Math.cos(spin);
-    const y1 = y * Math.cos(lean) - z1 * Math.sin(lean);
-    const z2 = y * Math.sin(lean) + z1 * Math.cos(lean);
-    return { x: x1, y: y1, z: z2 };
-  };
-
-  const projectPoint = (latitude: number, longitude: number, spin = rotation, lean = tilt): Point => {
-    const lat = latitude * Math.PI / 180;
-    const lon = longitude * Math.PI / 180;
-    return projectCartesian(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon), spin, lean);
-  };
-
-  const drawCurve = (points: Point[], alpha: number, color: string, lineWidth: number, dash: number[] = []) => {
-    context.save();
-    context.strokeStyle = color;
-    context.globalAlpha = alpha;
-    context.lineWidth = lineWidth;
-    context.setLineDash(dash);
-    context.beginPath();
-    let drawing = false;
-    for (const point of points) {
-      if (point.z > 0.015) {
-        const x = width / 2 + point.x * radius;
-        const y = height / 2 - point.y * radius;
-        if (!drawing) context.moveTo(x, y); else context.lineTo(x, y);
-        drawing = true;
-      } else drawing = false;
-    }
-    context.stroke();
-    context.restore();
-  };
-
-  const resize = () => {
-    const box = stage.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = Math.max(1, box.width);
-    height = Math.max(1, box.height);
-    radius = Math.min(width, height) * 0.385;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    context.setTransform(dpr, 0, 0, dpr, 0, 0);
-  };
-
-  const updatePins = () => {
-    for (const project of locatedProjects) {
-      const button = markers.get(project.id);
-      if (!button || !project.location) continue;
-      const point = projectPoint(project.location.latitude, project.location.longitude);
-      const visible = point.z > 0.015 && (activeFilter === 'all' || project.categories.includes(activeFilter));
-      button.hidden = !visible;
-      button.classList.toggle('is-active', project.id === selectedId || project.id === hoverId);
-      if (visible) {
-        button.style.left = `${width / 2 + point.x * radius}px`;
-        button.style.top = `${height / 2 - point.y * radius}px`;
-        button.style.zIndex = String(Math.round((point.z + 1) * 10));
-      }
-    }
-  };
-
-  const draw = (time: number) => {
-    if (!context) return;
-    if (!inView || document.hidden) { frame = 0; return; }
-    const dt = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0;
-    lastTime = time;
-    if (!pointerDown) {
-      if (!reducedMotion.matches) rotation += dt * 0.075;
-      const ease = 1 - Math.exp(-dt * 7);
-      const nextPointerRotation = pointerRotation + (targetPointerRotation - pointerRotation) * ease;
-      rotation += nextPointerRotation - pointerRotation;
-      pointerRotation = nextPointerRotation;
-      tilt += (targetPointerTilt - tilt) * ease;
-    }
-    context.clearRect(0, 0, width, height);
-
-    const cx = width / 2;
-    const cy = height / 2;
-    const glow = context.createRadialGradient(cx - radius * .23, cy - radius * .36, radius * .06, cx, cy, radius * 1.15);
-    glow.addColorStop(0, '#f7f5f0');
-    glow.addColorStop(.66, '#e9e5dc');
-    glow.addColorStop(1, '#d3cec2');
-    context.save();
-    context.beginPath();
-    context.arc(cx, cy, radius, 0, TAU);
-    context.fillStyle = glow;
-    context.fill();
-    context.clip();
-
-    // Latitude and longitude curves are projected from a sphere, with the far side hidden.
-    for (let latitude = -75; latitude <= 75; latitude += 15) {
-      const points: Point[] = [];
-      for (let longitude = 0; longitude <= 360; longitude += 3) points.push(projectPoint(latitude, longitude));
-      drawCurve(points, latitude === 0 ? .25 : .13, latitude === 0 ? '#ff4d00' : '#1b1b1d', .7);
-    }
-    for (let longitude = 0; longitude < 180; longitude += 15) {
-      const points: Point[] = [];
-      for (let latitude = -90; latitude <= 90; latitude += 3) points.push(projectPoint(latitude, longitude));
-      drawCurve(points, longitude === 0 ? .2 : .12, longitude === 0 ? '#ff4d00' : '#1b1b1d', .7);
-    }
-
-    // Muted land silhouettes follow the same sphere transform as the grid and pins.
-    context.fillStyle = 'rgba(27,27,29,.55)';
-    for (const [latitude, longitude] of landDots) {
-      const point = projectPoint(latitude, longitude);
-      if (point.z <= .015) continue;
-      const x = cx + point.x * radius;
-      const y = cy - point.y * radius;
-      const size = Math.max(1.25, radius * .0085 * Math.sqrt(point.z));
-      context.beginPath();
-      context.arc(x, y, size, 0, TAU);
-      context.fill();
-    }
-
-    context.restore();
-    context.save();
-    context.beginPath();
-    context.arc(cx, cy, radius, 0, TAU);
-    context.strokeStyle = 'rgba(27,27,29,.5)';
-    context.lineWidth = 1;
-    context.stroke();
-    context.restore();
-
-    // Elliptical engineering orbits use the same projected 3D coordinates.
-    const orbitTime = reducedMotion.matches ? 0 : time * .000025;
-    for (const [index, color] of [[0, '#ff4d00'], [1, '#1b1b1d']] as const) {
-      const orbit: Point[] = [];
-      const angle = index ? -.85 + orbitTime : .5 - orbitTime * .7;
-      for (let step = 0; step <= 360; step += 3) {
-        const t = step * Math.PI / 180;
-        const major = Math.cos(t) * 1.12;
-        const minor = Math.sin(t) * .34;
-        const x = major * Math.cos(angle) - minor * Math.sin(angle);
-        const y = major * Math.sin(angle) + minor * Math.cos(angle);
-        const z = Math.sin(t) * .44 * (index ? -1 : 1);
-        orbit.push(projectCartesian(x, y, z));
-      }
-      drawCurve(orbit, .43, color, 1.1);
-    }
-
-    // Coordinate sparks remain attached to the rotating sphere.
-    const sparks = [[25, 68], [-38, -50], [54, 130], [-16, 176], [8, -125], [-62, 84]];
-    for (let i = 0; i < sparks.length; i += 1) {
-      const point = projectPoint(sparks[i][0], sparks[i][1]);
-      if (point.z <= 0) continue;
-      const x = cx + point.x * radius;
-      const y = cy - point.y * radius;
-      const pulse = reducedMotion.matches ? 1 : .7 + Math.sin(time * .002 + i * 1.7) * .25;
-      context.beginPath();
-      context.arc(x, y, 1.5 + pulse, 0, TAU);
-      context.fillStyle = i % 3 === 0 ? '#ff4d00' : '#1b1b1d';
-      context.shadowColor = context.fillStyle;
-      context.shadowBlur = 0;
-      context.fill();
-    }
-    context.shadowBlur = 0;
-
-    updatePins();
-    frame = requestAnimationFrame(draw);
-  };
-
-  const closePostcard = () => { selectedId = ''; if (postcard) postcard.hidden = true; };
-  const showProject = (project: GlobeProject, lock = false) => {
-    if (!postcard || !cardTitle || !cardCategory || !cardDescription || !cardTags || !cardLink || !cardImage) return;
-    hoverId = lock ? '' : project.id;
-    if (lock) selectedId = project.id;
-    cardCategory.textContent = `${project.category}${project.location ? ` · ${project.location.latitude.toFixed(2)}°, ${project.location.longitude.toFixed(2)}°` : ' · LOCATION NOT SET'}`;
-    cardTitle.textContent = project.title;
-    cardDescription.textContent = project.description;
-    cardTags.replaceChildren(...project.technologies.slice(0, 4).map((technology) => {
-      const tag = document.createElement('span'); tag.textContent = technology; return tag;
-    }));
-    cardLink.href = project.href;
-    cardLink.hidden = !project.href;
-    cardImage.replaceChildren();
-    if (project.image) {
-      const image = document.createElement('img'); image.src = project.image; image.alt = project.imageAlt; image.loading = 'lazy';
-      cardImage.append(image); cardImage.hidden = false;
-    } else cardImage.hidden = true;
-    postcard.hidden = false;
-  };
-
-  const makeProjectIndex = () => {
-    if (!projectIndex) return;
-    projectIndex.replaceChildren();
-    const visibleProjects = projects.filter((project) => activeFilter === 'all' || project.categories.includes(activeFilter));
-    for (const project of visibleProjects) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'globe-project-chip';
-      button.textContent = project.title;
-      button.setAttribute('aria-label', `${project.title}${project.location ? '' : ', location not configured'}`);
-      button.addEventListener('click', () => showProject(project, true));
-      projectIndex.append(button);
-    }
-  };
-
-  for (const project of locatedProjects) {
-    const button = document.createElement('button');
-    button.type = 'button'; button.className = 'globe-pin'; button.title = project.title;
-    button.setAttribute('aria-label', `Show project: ${project.title}`);
-    button.innerHTML = '<span></span>';
-    button.addEventListener('pointerenter', () => showProject(project));
-    button.addEventListener('pointerleave', () => {
-      window.setTimeout(() => {
-        if (hoverId === project.id && !selectedId && !postcardHovered) {
-          hoverId = '';
-          if (postcard) postcard.hidden = true;
-        }
-      }, 160);
-    });
-    button.addEventListener('focus', () => showProject(project));
-    button.addEventListener('blur', () => {
-      if (!selectedId && !postcardHovered) { hoverId = ''; if (postcard) postcard.hidden = true; }
-    });
-    button.addEventListener('click', () => {
-      if (project.href) window.location.assign(project.href);
-    });
-    markers.set(project.id, button); pinLayer.append(button);
-  }
-
-  postcard?.addEventListener('pointerenter', () => { postcardHovered = true; });
-  postcard?.addEventListener('pointerleave', () => {
-    postcardHovered = false;
-    if (!selectedId) { hoverId = ''; postcard.hidden = true; }
-  });
-
-  root.querySelectorAll<HTMLButtonElement>('[data-globe-filter]').forEach((button) => {
-    button.addEventListener('click', () => {
-      activeFilter = button.dataset.globeFilter ?? 'all';
-      root.querySelectorAll('[data-globe-filter]').forEach((filter) => filter.setAttribute('aria-pressed', String(filter === button)));
-      if (selectedId && !projects.find((project) => project.id === selectedId)?.categories.includes(activeFilter) && activeFilter !== 'all') closePostcard();
-      makeProjectIndex(); updatePins();
-    });
-  });
-  root.querySelector('[data-globe-close]')?.addEventListener('click', closePostcard);
-
-  stage.addEventListener('pointerdown', (event) => {
-    if ((event.target as HTMLElement).closest('button, a, article')) return;
-    pointerDown = true; lastX = event.clientX; lastY = event.clientY;
-    stage.setPointerCapture(event.pointerId);
-    if (readout) readout.textContent = 'Rotating';
-  });
-  stage.addEventListener('pointermove', (event) => {
-    if (!pointerDown) {
-      const bounds = stage.getBoundingClientRect();
-      targetPointerRotation = ((event.clientX - bounds.left) / bounds.width - .5) * .22;
-      targetPointerTilt = -.16 + ((event.clientY - bounds.top) / bounds.height - .5) * .18;
-      return;
-    }
-    rotation += (event.clientX - lastX) * .008;
-    tilt = clamp(tilt + (event.clientY - lastY) * .006, -1.05, 1.05);
-    lastX = event.clientX; lastY = event.clientY;
-  });
-  const releasePointer = () => {
-    pointerDown = false;
-    targetPointerRotation = 0;
-    targetPointerTilt = -.16;
-    if (readout) readout.textContent = '';
-  };
-  stage.addEventListener('pointerup', releasePointer);
-  stage.addEventListener('pointercancel', releasePointer);
-  stage.addEventListener('pointerleave', releasePointer);
-
-  makeProjectIndex();
-  const resizeObserver = new ResizeObserver(resize);
-  resizeObserver.observe(stage);
-  const visibilityObserver = new IntersectionObserver(([entry]) => {
-    inView = entry.isIntersecting;
-    if (!inView) { cancelAnimationFrame(frame); frame = 0; }
-    else if (!frame && !document.hidden) frame = requestAnimationFrame(draw);
-  });
-  visibilityObserver.observe(root);
-  const handleVisibility = () => {
-    if (document.hidden) { cancelAnimationFrame(frame); frame = 0; }
-    else if (inView && !frame) frame = requestAnimationFrame(draw);
-  };
-  document.addEventListener('visibilitychange', handleVisibility);
-  resize();
-  frame = requestAnimationFrame(draw);
-  document.addEventListener('astro:before-swap', () => {
-    cancelAnimationFrame(frame);
-    resizeObserver.disconnect();
-    visibilityObserver.disconnect();
-    document.removeEventListener('visibilitychange', handleVisibility);
-  }, { once: true });
+  const samples = Array.from({ length: 73 }, (_, index) => index * 5);
+  for (let latitude = -60; latitude <= 60; latitude += 20) gridLines.push(samples.map((longitude) => onSphere(latitude, longitude)));
+  for (let longitude = 0; longitude < 180; longitude += 20) gridLines.push(samples.map((angle) => onSphere(angle - 90, longitude)));
 }
 
-// This module runs once per visit; bind again after each client-side navigation.
-document.addEventListener('astro:page-load', () => {
-  document.querySelectorAll<HTMLElement>('[data-project-globe]:not([data-ready])').forEach((root) => {
-    root.dataset.ready = 'true';
-    initGlobe(root);
+export function mountGlobe(root: HTMLElement, signal: AbortSignal) {
+  const canvas = root.querySelector<HTMLCanvasElement>('canvas')!;
+  const dial = root.querySelector<HTMLElement>('[data-globe-dial]')!;
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  buildGeometry();
+
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const cards = [...root.querySelectorAll<HTMLElement>('[data-globe-card]')];
+  const pins = [...root.querySelectorAll<HTMLAnchorElement>('[data-globe-pin]')].map((element) => {
+    const latitude = Number(element.dataset.latitude);
+    const longitude = Number(element.dataset.longitude);
+    return { element, id: element.dataset.globePin!, latitude, longitude, position: onSphere(latitude, longitude), groups: (element.dataset.groups ?? '').split(' ') };
   });
-});
+
+  let size = 1;
+  let radius = 1;
+  let turned = 0;
+  let startTurn: number | undefined;
+  let offset = 0;
+  let offsetGoal = 0;
+  let tilt = 0.25;
+  let tiltGoal = 0.25;
+  let selected = '';
+  let group = 'all';
+  let frame = 0;
+  let last = 0;
+  let previous: { x: number; y: number; time: number } | undefined;
+
+  const request = () => { if (!frame && !signal.aborted) { last = performance.now(); frame = requestAnimationFrame(draw); } };
+
+  function draw(now: number) {
+    frame = 0;
+    if (!context) return;
+    const dt = Math.min((now - last) / 1000 || 1 / 60, 0.05);
+    last = now;
+    const ease = reduced.matches ? 1 : 1 - Math.exp(-dt * 4);
+    offset += (offsetGoal - offset) * ease;
+    tilt += (tiltGoal - tilt) * ease;
+
+    const spin = offset + turned;
+    const [sinS, cosS, sinT, cosT] = [Math.sin(spin), Math.cos(spin), Math.sin(tilt), Math.cos(tilt)];
+    const centre = size / 2;
+    // Writes into shared variables: this runs a few thousand times per frame.
+    let x = 0; let y = 0; let z = 0;
+    const project = (point: readonly [number, number, number]) => {
+      const depth = point[2] * cosS - point[0] * sinS;
+      x = centre + (point[0] * cosS + point[2] * sinS) * radius;
+      y = centre - (point[1] * cosT - depth * sinT) * radius;
+      z = point[1] * sinT + depth * cosT;
+    };
+
+    context.clearRect(0, 0, size, size);
+    context.fillStyle = '#242427';
+    context.beginPath();
+    context.arc(centre, centre, radius, 0, TAU);
+    context.fill();
+
+    context.strokeStyle = 'rgba(236,233,226,.13)';
+    context.lineWidth = 1;
+    context.beginPath();
+    for (const line of gridLines) {
+      let drawing = false;
+      for (const point of line) {
+        project(point);
+        if (z > 0) { if (drawing) context.lineTo(x, y); else context.moveTo(x, y); drawing = true; } else drawing = false;
+      }
+    }
+    context.stroke();
+
+    context.fillStyle = 'rgba(236,233,226,.72)';
+    context.beginPath();
+    for (const dot of landDots) {
+      project(dot);
+      if (z <= 0.02) continue;
+      const r = radius * 0.0078 * Math.sqrt(z);
+      context.moveTo(x + r, y);
+      context.arc(x, y, r, 0, TAU);
+    }
+    context.fill();
+
+    for (const pin of pins) {
+      project(pin.position);
+      const shown = z > 0.08 && (group === 'all' || pin.groups.includes(group));
+      pin.element.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${(0.72 + 0.28 * Math.max(0, z)).toFixed(3)})`;
+      pin.element.style.zIndex = String(Math.round(z * 100) + 100);
+      pin.element.classList.toggle('is-behind', !shown);
+    }
+    if (Math.abs(offsetGoal - offset) > 0.0005 || Math.abs(tiltGoal - tilt) > 0.0005) request();
+  }
+
+  /** Shortest way round to put a pin in front of the viewer. */
+  const face = (pin: (typeof pins)[number]) => {
+    const wanted = -pin.longitude * RADIANS - turned;
+    offsetGoal = offset + Math.atan2(Math.sin(wanted - offset), Math.cos(wanted - offset));
+    tiltGoal = Math.max(-0.7, Math.min(0.7, pin.latitude * RADIANS * 0.65));
+    request();
+  };
+
+  // Once the train stops, the globe clicks round to a pin so one is always in view.
+  let settle = 0;
+  let spun = false;
+  const settleSoon = () => {
+    window.clearTimeout(settle);
+    settle = window.setTimeout(() => {
+      if (previous) return settleSoon();
+      let pin = pins.find((item) => item.id === selected);
+      if (spun) {
+        const angle = (item: (typeof pins)[number]) => Math.abs(Math.atan2(Math.sin(item.longitude * RADIANS + offset + turned), Math.cos(item.longitude * RADIANS + offset + turned)));
+        pin = pins.filter((item) => group === 'all' || item.groups.includes(group)).sort((a, b) => angle(a) - angle(b))[0];
+        spun = false;
+      }
+      if (pin) select(pin.id, true);
+    }, 220);
+  };
+
+  const select = (id: string, bringToFront: boolean) => {
+    const pin = pins.find((item) => item.id === id);
+    if (!pin) return;
+    selected = id;
+    pins.forEach((item) => item.element.classList.toggle('is-active', item === pin));
+    cards.forEach((card) => { card.hidden = card.dataset.globeCard !== id; });
+    root.querySelectorAll('[data-globe-choose]').forEach((button) => button.setAttribute('aria-pressed', String((button as HTMLElement).dataset.globeChoose === id)));
+    if (bringToFront) face(pin);
+    request();
+  };
+
+  for (const pin of pins) {
+    let before = '';
+    pin.element.addEventListener('pointerenter', (event) => { if (event.pointerType === 'mouse') select(pin.id, false); }, { signal });
+    pin.element.addEventListener('pointerdown', () => { before = selected; }, { signal });
+    pin.element.addEventListener('focus', () => select(pin.id, pin.element.matches(':focus-visible')), { signal });
+    // Touch has no hover: the first tap previews, the second opens.
+    pin.element.addEventListener('click', (event) => {
+      if ((event as PointerEvent).pointerType !== 'touch' || before === pin.id) return;
+      event.preventDefault();
+      event.stopPropagation();
+      select(pin.id, true);
+    }, { signal });
+  }
+  root.querySelectorAll<HTMLElement>('[data-globe-choose]').forEach((button) =>
+    button.addEventListener('click', () => select(button.dataset.globeChoose!, true), { signal }));
+  root.querySelectorAll<HTMLElement>('[data-globe-filter]').forEach((button) => button.addEventListener('click', () => {
+    group = button.dataset.globeFilter!;
+    root.querySelectorAll('[data-globe-filter]').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+    const matches = (item: { groups: string[] }) => group === 'all' || item.groups.includes(group);
+    root.querySelectorAll<HTMLElement>('[data-globe-choose]').forEach((item) => { item.hidden = !matches({ groups: (item.dataset.groups ?? '').split(' ') }); });
+    const current = pins.find((pin) => pin.id === selected);
+    const next = current && matches(current) ? current : pins.find(matches);
+    if (next) select(next.id, true);
+    request();
+  }, { signal }));
+
+  dial.addEventListener('pointerdown', (event) => {
+    if (event.button || (event.target as Element).closest('a')) return;
+    previous = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+    dial.setPointerCapture(event.pointerId);
+  }, { signal });
+  dial.addEventListener('pointermove', (event) => {
+    if (!previous) return;
+    spun = true;
+    push((event.clientX - previous.x) / radius / RADIANS_PER_TOOTH, (event.timeStamp - previous.time) / 1000);
+    if (event.pointerType === 'mouse') tiltGoal = tilt = Math.max(-0.9, Math.min(0.9, tilt + (event.clientY - previous.y) / radius));
+    previous = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+    request();
+  }, { signal });
+  const release = () => { if (previous) { previous = undefined; letGo(); settleSoon(); } };
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) dial.addEventListener(type, release, { signal });
+
+  const resize = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    size = canvas.clientWidth || 1;
+    radius = size * 0.405;
+    canvas.width = canvas.height = Math.round(size * dpr);
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (frame) cancelAnimationFrame(frame);
+    draw(performance.now());
+  };
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+  signal.addEventListener('abort', () => { observer.disconnect(); window.clearTimeout(settle); cancelAnimationFrame(frame); });
+
+  follow(root, (turn) => { startTurn ??= turn; turned = (turn - startTurn) * RADIANS_PER_TOOTH; request(); settleSoon(); });
+  if (pins[0]) { selected = pins[0].id; select(pins[0].id, true); offset = offsetGoal; tilt = tiltGoal; }
+}

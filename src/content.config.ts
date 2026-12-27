@@ -2,10 +2,15 @@ import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'zod';
 
+// The dashboard sync writes into a dot folder, which `**` skips unless it is named.
+const entryPatterns = ['**/*.{md,mdx}', '.cms-generated/*.md'];
+// Ids come from the path, so a repo file and its dashboard copy never overwrite each other.
+const generateId = ({ entry }: { entry: string }) => entry.replace(/\.mdx?$/, '');
+
 const projectStatus = z.enum(['Planning', 'Completed', 'In Progress', 'Paused']);
 
 const projects = defineCollection({
-  loader: glob({ pattern: '**/*.{md,mdx}', base: './content/projects' }),
+  loader: glob({ pattern: entryPatterns, generateId, base: './content/projects' }),
   schema: z.object({
     title: z.string().min(1),
     slug: z.string().min(1).optional(),
@@ -56,7 +61,7 @@ const projects = defineCollection({
 });
 
 const blog = defineCollection({
-  loader: glob({ pattern: '**/*.{md,mdx}', base: './content/blog' }),
+  loader: glob({ pattern: entryPatterns, generateId, base: './content/blog' }),
   schema: z.object({
     title: z.string().min(1),
     slug: z.string().min(1).optional(),

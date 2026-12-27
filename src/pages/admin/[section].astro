@@ -58,7 +58,7 @@ const editorType = Astro.params.section === 'projects'
                   <label>Completion date<input name="completionDate" type="date" /></label>
                   <label>Latitude<input name="latitude" type="number" min="-90" max="90" step="any" placeholder="e.g. 37.7749" /></label>
                   <label>Longitude<input name="longitude" type="number" min="-180" max="180" step="any" placeholder="e.g. -122.4194" /></label>
-                  <p class="field-full">Optional confirmed project coordinates. Leave both blank to omit this project from the globe.</p>
+                  <p class="field-full">Where this project’s pin sits on the homepage globe. Leave both blank and the pin is placed for you, without claiming a location.</p>
                   <label class="field-full">Overview<textarea name="overview" rows="3"></textarea></label>
                   <label>Legacy cover image URL<input name="coverImage" type="url" placeholder="Existing URL fallback" /><small>Kept for older content; new images can use the Media Library field.</small></label>
                   <label>Cover image alt text<input name="coverAlt" maxlength="240" /></label>
@@ -101,7 +101,7 @@ const editorType = Astro.params.section === 'projects'
             <div class="markdown-editor">
               <div class="markdown-heading"><div><p class="admin-kicker">DOCUMENTATION</p><h3>{editorType === 'project' ? 'Project documentation' : 'Article body'}</h3></div><span>MARKDOWN</span></div>
               <div class="markdown-toolbar" role="toolbar" aria-label="Markdown formatting">
-                <button type="button" data-markdown="## ">H2</button><button type="button" data-markdown="### ">H3</button><button type="button" data-wrap="**">Bold</button><button type="button" data-wrap="*">Italic</button><button type="button" data-markdown="- ">List</button><button type="button" data-wrap="```\n">Code</button><button type="button" data-image-markdown>Image</button>
+                <button type="button" data-markdown="## ">H2</button><button type="button" data-markdown="### ">H3</button><button type="button" data-wrap="**">Bold</button><button type="button" data-wrap="*">Italic</button><button type="button" data-markdown="- ">List</button><button type="button" data-wrap="```" data-block>Code</button><button type="button" data-image-markdown>Image</button>
               </div>
               <div class="markdown-workspace">
                 <label class="markdown-source">Markdown source<textarea name="body" id="markdown-body" rows="18" placeholder="Document the idea, design decisions, build steps, and what you learned. Use Markdown headings, lists, links, code blocks, and image syntax." required></textarea></label>
@@ -443,9 +443,13 @@ const editorType = Astro.params.section === 'projects'
         body: JSON.stringify(payload),
       });
       const result = await response.json() as { item?: ContentRecord; error?: string; warning?: string };
-      if (!response.ok) throw new Error(result.warning ?? result.error ?? 'Could not save this record.');
-      showMessage(message, result.warning ?? 'Saved successfully.');
+      // Keep the new id even when the rebuild failed, so a retry updates this record instead of clashing with it.
       if (result.item) set('id', result.item.id);
+      if (!response.ok) {
+        if (result.item) await loadRecords();
+        throw new Error(result.warning ?? result.error ?? 'Could not save this record.');
+      }
+      showMessage(message, result.warning ?? (state === 'published' ? 'Published. The public site is rebuilding and will update in a minute or two.' : 'Saved.'));
       document.dispatchEvent(new Event('admin-content-saved'));
       await loadRecords();
     } catch (error) {
@@ -489,7 +493,8 @@ const editorType = Astro.params.section === 'projects'
       const wrapper = button.dataset.wrap ?? '';
       const start = bodyInput.selectionStart;
       const end = bodyInput.selectionEnd;
-      bodyInput.setRangeText(`${wrapper}${bodyInput.value.slice(start, end)}${wrapper}`, start, end, 'select');
+      const gap = 'block' in button.dataset ? '\n' : '';
+      bodyInput.setRangeText(`${wrapper}${gap}${bodyInput.value.slice(start, end)}${gap}${wrapper}`, start, end, 'select');
       bodyInput.focus();
       void renderPreview();
     });

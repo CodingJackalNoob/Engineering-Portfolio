@@ -1,0 +1,14 @@
+---
+import { RACK_PITCH, RACK_TEETH, rackPath } from '../../lib/gears';
+
+interface Props {
+  /** Which gear on the page drives the rack: matches that gear's id. */
+  pinion?: string;
+}
+const depth = 4;
+const width = RACK_TEETH * RACK_PITCH;
+---
+
+<div class="rack" data-rack={Astro.props.pinion ?? ''} aria-hidden="true">
+  <svg viewBox={`0 0 ${width.toFixed(3)} ${depth}`} style={`--w:${width.toFixed(3)};--h:${depth}`}><path d={rackPath(depth)} /></svg>
+</div>

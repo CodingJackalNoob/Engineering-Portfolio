@@ -5,12 +5,16 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import ProjectList from '../components/ProjectList.astro';
+import Gear from '../components/gears/Gear.astro';
+import Rack from '../components/gears/Rack.astro';
+import { placeTrain } from '../lib/gears';
+import { tours } from '../lib/tours';
 import ProjectGlobe from '../components/ProjectGlobe.astro';
 import ResponsiveMediaImage from '../components/ResponsiveMediaImage.astro';
 import { getGeneratedAbout, getGeneratedMediaAssignments } from '../lib/cms/generated-settings';
 import { getMediaFieldAssignments } from '../lib/cms/media';
 import { toGlobeProject } from '../lib/globe/project-config';
-import { getPublicProjects } from '../lib/cms/public-content';
+import { getPublicArticles, getPublicProjects } from '../lib/cms/public-content';
 import '../styles/global.css';
 
 export const prerender = true;
@@ -26,12 +30,28 @@ const portraitAlt = about?.profilePhotoAlt || 'Portrait of Jai';
 const projects = (await getPublicProjects()).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 const inProgressProjects = projects.filter((project) => project.data.status === 'In Progress');
 const projectCards = (inProgressProjects.length ? inProgressProjects : projects.filter((project) => project.data.featured)).slice(0, 3);
-const globeProjects = projects.map((project) => {
+const [featured, ...otherCards] = projectCards;
+const featuredSlug = featured ? featured.data.slug ?? featured.id : '';
+const featuredTour = tours[featuredSlug];
+const featuredCover = featured?.data.cmsId ? getMediaFieldAssignments(mediaAssignments, 'project', featured.data.cmsId, 'cover')[0] : undefined;
+const posts = (await getPublicArticles()).filter((post) => !post.data.draft).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf()).slice(0, 3);
+
+// The hero train, built up from the pinion that drives the rack under it.
+const heroGears = [
+  { teeth: 14, tone: 'orange', hub: 0.5, spokes: 0, bore: 2 },
+  { teeth: 46, with: 0, angle: -52, tone: 'ink', label: 'Mechanisms', hub: 0.5, spokes: 7 },
+  { teeth: 30, with: 1, angle: -118, tone: 'steel', label: 'Electronics', hub: 0.62, spokes: 6 },
+  { teeth: 22, with: 2, angle: 168, tone: 'orange', label: 'Firmware', hub: 0.7, spokes: 0 },
+  { teeth: 16, with: 1, angle: -48, tone: 'brass', hub: 0.4, spokes: 5, bore: 1.4 },
+];
+const heroTrain = placeTrain(heroGears, 4);
+
+const globeProjects = projects.map((project, index) => {
   const slug = project.data.slug ?? project.id;
   const assignedCover = project.data.cmsId
     ? getMediaFieldAssignments(mediaAssignments, 'project', project.data.cmsId, 'cover')[0]
     : undefined;
-  const image = assignedCover?.media.url ?? project.data.coverImage ?? project.data.images[0]?.src;
+  const image = assignedCover?.media.url ?? project.data.coverImage ?? project.data.images[0]?.src ?? tours[slug]?.poster;
   return toGlobeProject({
     id: project.data.cmsId ?? project.id,
     slug,
@@ -42,7 +62,7 @@ const globeProjects = projects.map((project) => {
     location: project.data.location,
     image,
     imageAlt: assignedCover?.alt || project.data.coverAlt || project.data.images[0]?.alt || `${project.data.title} project image`,
-  });
+  }, index);
 });
 const moments = getMediaFieldAssignments(mediaAssignments, 'page', 'home', 'moments')
   .filter((moment) => moment.displaySettings.visible !== false);
@@ -51,27 +71,62 @@ const moments = getMediaFieldAssignments(mediaAssignments, 'page', 'home', 'mome
 <BaseLayout title="Jainavaneeth Kumarashankar — Engineering Portfolio" description="A personal engineering portfolio by Jainavaneeth Kumarashankar, exploring robotics, mechanical design, embedded systems, electronics, and software.">
   <Header />
   <main id="main-content">
-    <section class="wrap home-hero">
-      <h1 class="home-title" aria-label="Jainavaneeth Kumarashankar"><span>Jainavaneeth</span><span>Kumarashankar</span></h1>
-      <div class="home-intro">
-        <p>I’m an aspiring engineer working on mechanisms, electronics and the firmware that ties them together. This is where I write down what I build.</p>
+    <section class="home-hero">
+      <div class="wrap home-copy">
+        <h1 class="home-title"><span>Jainavaneeth</span> <span>Kumarashankar</span></h1>
+        <p>I’m an aspiring engineer working on mechanisms, electronics and the firmware that ties them together.</p>
         <div class="button-row">
           <a class="button primary" href="/projects/">See the projects</a>
           <a class="button" href="/about/">About me</a>
         </div>
       </div>
-      {(heroAssignment || portraitSrc) && (
-        <figure class="home-portrait">
-          {heroAssignment
-            ? <ResponsiveMediaImage assignment={heroAssignment} loading="eager" fetchpriority="high" sizes="(max-width: 760px) 100vw, 420px" />
-            : <img src={portraitSrc} alt={portraitAlt} fetchpriority="high" />}
-        </figure>
-      )}
+      <div class="home-train" data-train>
+        {heroTrain.map((gear, index) => {
+          const spec = heroGears[index];
+          return (
+            <div class:list={['crank', `tone-${spec.tone}`]} id={index === 0 ? 'hero-pinion' : undefined} data-crank style={`--x:${gear.x.toFixed(3)};--y:${gear.y.toFixed(3)};--size:${gear.teeth + 2.4}`}>
+              <Gear teeth={gear.teeth} phase={gear.phase} direction={gear.direction} hub={spec.hub} spokes={spec.spokes} bore={spec.bore} />
+              {spec.label && <span>{spec.label}</span>}
+            </div>
+          );
+        })}
+      </div>
+      <Rack pinion="hero-pinion" />
     </section>
 
-    <section class="wrap block" aria-labelledby="home-projects-title">
-      <div class="sec-head"><h2 id="home-projects-title">On the bench</h2><a class="mono" href="/projects/">All projects →</a></div>
-      {projectCards.length ? <ProjectList projects={projectCards} /> : <p class="empty">Project notes are on the way.</p>}
+    {(heroAssignment || portraitSrc) && (
+      <section class="wrap home-about">
+        <figure>
+          {heroAssignment
+            ? <ResponsiveMediaImage assignment={heroAssignment} sizes="(max-width: 760px) 100vw, 420px" />
+            : <img src={portraitSrc} alt={portraitAlt} loading="lazy" />}
+        </figure>
+        <div>
+          <h2>Hi, I’m Jai.</h2>
+          {about?.biography && <p>{about.biography}</p>}
+          <a href="/about/">More about me</a>
+        </div>
+      </section>
+    )}
+
+    <section class="home-work" aria-label="Projects">
+      {featured ? (
+        <div class="wrap feature">
+          <div class="feature-copy">
+            <h2 transition:name={`title-${featuredSlug}`}>{featured.data.title}</h2>
+            <p>{featured.data.overview ?? featured.data.description}</p>
+            <p class="feature-meta"><span class:list={['status', featured.data.status.toLowerCase().replace(' ', '-')]}>{featured.data.status}</span><span>{featured.data.technologies.join(', ')}</span></p>
+            <div class="button-row"><a class="button primary" href={`/projects/${featuredSlug}/`}>{featuredTour ? 'Take it apart' : 'Open project'}</a><a class="button" href="/projects/">All projects</a></div>
+          </div>
+          {featuredTour?.layers ? (
+            <a class="exploded" data-exploded href={`/projects/${featuredSlug}/`} aria-label={`Open ${featured.data.title}`}>
+              {featuredTour.layers.map((layer) => <img src={layer.src} alt="" data-lift={layer.lift} width="1200" height="1200" />)}
+            </a>
+          ) : featuredCover ? <ResponsiveMediaImage assignment={featuredCover} alt={featuredCover.alt || featured.data.title} class="feature-image" sizes="(max-width: 860px) 100vw, 640px" />
+            : featured.data.coverImage && <img class="feature-image" src={featured.data.coverImage} alt={featured.data.coverAlt ?? featured.data.title} loading="lazy" />}
+        </div>
+      ) : <p class="wrap empty">Project notes are on the way.</p>}
+      {otherCards.length > 0 && <div class="wrap"><ProjectList projects={otherCards} /></div>}
     </section>
 
     {moments.length > 0 && (
@@ -98,10 +153,22 @@ const moments = getMediaFieldAssignments(mediaAssignments, 'page', 'home', 'mome
       </section>
     )}
 
-    <section class="wrap block" aria-labelledby="globe-title">
-      <div class="sec-head"><h2 id="globe-title">Where it happens</h2></div>
-      <ProjectGlobe projects={globeProjects} />
+    <Rack />
+    <section class="home-globe" aria-labelledby="globe-title">
+      <div class="wrap">
+        <h2 id="globe-title">Spin it, pick a pin</h2>
+        <ProjectGlobe projects={globeProjects} />
+      </div>
     </section>
+
+    {posts.length > 0 && (
+      <section class="wrap block" aria-labelledby="journal-title">
+        <div class="sec-head"><h2 id="journal-title">From the journal</h2><a href="/blog/">All posts</a></div>
+        <ul class="work-list">
+          {posts.map((post) => <li class="work-row"><a href={`/blog/${post.data.slug ?? post.id}/`}><div><h3>{post.data.title}</h3><p>{post.data.description}</p></div><time class="mono" datetime={post.data.date.toISOString()}>{post.data.date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time></a></li>)}
+        </ul>
+      </section>
+    )}
   </main>
   <Footer />
 </BaseLayout>
