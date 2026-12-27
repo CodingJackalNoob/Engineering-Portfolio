@@ -6,7 +6,7 @@ export function buildWizardChess(): TourModel {
   const square = (file: number, rank: number): [number, number] => [file - 3.5, rank - 3.5];
 
   const board = part('board');
-  box(board, [10, 0.22, 10], 0x8a5a3b, [0, -0.13, 0]);
+  box(board, [10.16, 0.22, 10.16], 0x8a5a3b, [0, -0.125, 0]);
   // One draw call per colour. Light square on each player's right.
   const tile = new THREE.BoxGeometry(1, 0.05, 1);
   const placement = new THREE.Matrix4();
@@ -36,7 +36,7 @@ export function buildWizardChess(): TourModel {
 
   const pieces = part('pieces');
   // Bases are slim enough for a piece to pass between two others half a square away.
-  const BASE_SCALE = 0.73;
+  const BASE_SCALE = 0.68;
   const profiles: Record<string, [number, number][]> = {
     pawn: [[0, 0], [0.3, 0], [0.3, 0.09], [0.12, 0.2], [0.09, 0.45], [0.18, 0.55], [0.15, 0.7], [0, 0.76]],
     rook: [[0, 0], [0.34, 0], [0.34, 0.1], [0.2, 0.22], [0.18, 0.65], [0.26, 0.7], [0.26, 0.92], [0, 0.92]],
@@ -64,18 +64,38 @@ export function buildWizardChess(): TourModel {
   });
 
   const motion = part('motion');
-  for (const x of [-4.2, 4.2]) {
+  // Rails at x = RAIL, belts just outside them, with a gap between every moving and fixed part.
+  const RAIL = 4.1;
+  const BELT = 4.52;
+  const PULLEY = 0.2;
+  const PULLEY_Z = 4.45;
+  const capsule = (radius: number) => {
+    const outline = new THREE.Path();
+    outline.absarc(0, PULLEY_Z, radius, 0, Math.PI, false);
+    outline.absarc(0, -PULLEY_Z, radius, Math.PI, Math.PI * 2, false);
+    return outline.closePath();
+  };
+  const loop = new THREE.Shape(capsule(PULLEY + 0.035).getPoints(16));
+  loop.holes.push(new THREE.Path(capsule(PULLEY + 0.005).getPoints(16)));
+  const beltGeometry = new THREE.ExtrudeGeometry(loop, { depth: 0.16, bevelEnabled: false }).rotateX(-Math.PI / 2);
+  for (const side of [-1, 1]) {
+    const x = side * RAIL;
+    const beltX = side * BELT;
     cylinder(motion, 0.11, 9, STEEL, [x, -1.7, 0]).rotation.x = Math.PI / 2;
-    box(motion, [0.04, 0.16, 8.8], INK, [x + Math.sign(x) * 0.28, -1.7, 0]);
-    for (const z of [-4.55, 4.55]) box(motion, [0.6, 0.55, 0.3], INK, [x, -1.8, z]);
-    box(motion, [0.75, 0.75, 0.75], 0x46474c, [x + Math.sign(x) * 0.28, -2.3, -4.45]);
-    cylinder(motion, 0.2, 0.34, STEEL, [x + Math.sign(x) * 0.28, -1.75, -4.45]);
+    for (const z of [-4.55, 4.55]) box(motion, [0.34, 0.55, 0.3], INK, [x, -1.8, z]);
+    mesh(motion, beltGeometry, INK, [beltX, -1.83, 0]);
+    // Motor and drive pulley at the back, free pulley on a post at the front.
+    box(motion, [0.7, 0.7, 0.7], 0x46474c, [beltX, -2.5, -PULLEY_Z]);
+    cylinder(motion, 0.06, 0.23, STEEL, [beltX, -2.035, -PULLEY_Z]);
+    cylinder(motion, 0.06, 0.98, STEEL, [beltX, -2.41, PULLEY_Z]);
+    for (const z of [-PULLEY_Z, PULLEY_Z]) cylinder(motion, PULLEY, 0.34, STEEL, [beltX, -1.75, z]);
   }
   const gantry = new THREE.Group();
   motion.add(gantry);
-  for (const z of [-0.28, 0.28]) cylinder(gantry, 0.08, 8.4, STEEL, [0, -1.7, z]).rotation.z = Math.PI / 2;
-  for (const x of [-4.2, 4.2]) box(gantry, [0.45, 0.4, 0.95], ORANGE, [x, -1.7, 0]);
-  box(gantry, [8.2, 0.09, 0.04], INK, [0, -1.45, 0]);
+  for (const z of [-0.28, 0.28]) cylinder(gantry, 0.08, 7.9, STEEL, [0, -1.7, z]).rotation.z = Math.PI / 2;
+  for (const x of [-RAIL, RAIL]) box(gantry, [0.36, 0.4, 0.95], ORANGE, [x, -1.7, 0]);
+  // Runs under the carriage, clear of the magnet above it.
+  box(gantry, [7.84, 0.05, 0.16], INK, [0, -1.82, 0]);
   const carriage = new THREE.Group();
   gantry.add(carriage);
   box(carriage, [0.95, 0.34, 0.95], ORANGE, [0, -1.6, 0]);
@@ -161,8 +181,10 @@ export function buildWizardChess(): TourModel {
     for (const [name, home] of [['white', script[0].start], ['orange', script[1].start]] as const) {
       const previous = script.slice(0, index).filter((item) => item.piece === name).at(-1);
       const spot = move.piece === name ? pieceAt : previous?.end ?? home;
-      knights[name].position.x = THREE.MathUtils.lerp(home.x, spot.x, strength);
-      knights[name].position.z = THREE.MathUtils.lerp(home.y, spot.y, strength);
+      // Stopped mid-game, a knight lifts, crosses over the other pieces, then lands at home.
+      const across = ease((strength - 0.2) / 0.35);
+      const raised = Math.min(1, spot.distanceTo(home)) * ease((1 - strength) / 0.45) * ease(strength / 0.2);
+      knights[name].position.set(THREE.MathUtils.lerp(home.x, spot.x, across), 0.04 + raised * 1.7, THREE.MathUtils.lerp(home.y, spot.y, across));
     }
     const shown = ease((time - 1.35) / 0.4) * (1 - ease((time - MOVE + RELEASE) / RELEASE)) * strength;
     marks.forEach((mark, side) => {

@@ -201,7 +201,7 @@ export async function mountTour(section: HTMLElement, signal: AbortSignal) {
       dots.forEach((dot, index) => dot.setAttribute('aria-current', String(index === current)));
     }
 
-    const focus = tour.steps[current].focus;
+    const { focus, hide } = tour.steps[current];
     for (const part of parts) {
       const a = offsetOf(from, part.id);
       const b = offsetOf(to, part.id);
@@ -210,9 +210,10 @@ export async function mountTour(section: HTMLElement, signal: AbortSignal) {
         part.home.y + THREE.MathUtils.lerp(a[1], b[1], blend),
         part.home.z + THREE.MathUtils.lerp(a[2], b[2], blend),
       );
-      const wanted = !focus.length || focus.includes(part.id) ? 1 : 0.13;
+      const wanted = hide?.includes(part.id) ? 0 : !focus.length || focus.includes(part.id) ? 1 : 0.13;
       part.opacity = reduced.matches ? wanted : THREE.MathUtils.damp(part.opacity, wanted, 7, dt);
       if (Math.abs(part.opacity - wanted) < 0.004) part.opacity = wanted;
+      part.object.visible = part.opacity > 0;
       for (const material of part.materials) {
         const opacity = part.opacity * material.userData.baseOpacity;
         material.opacity = opacity;

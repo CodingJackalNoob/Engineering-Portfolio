@@ -18,6 +18,8 @@ export type TourStep = {
   view: Vec3;
   /** Offsets from the assembled position, per part id. */
   explode?: Record<string, Vec3>;
+  /** Part ids to fade out completely, so they never block the camera. */
+  hide?: string[];
   /** Framing distance multiplier (smaller is closer). */
   zoom?: number;
   /** Motion demo to run while this step is active. */
@@ -58,9 +60,9 @@ export const tours: Record<string, Tour> = {
     steps: [
       { title: 'A board that plays itself', body: 'From above it looks like an ordinary chess set. The motors and wiring stay out of view underneath. Scroll to take it apart.', focus: [], view: [0.7, 0.75, 1], zoom: 1 },
       { title: 'Board and pieces', body: 'The pieces sit on top and are dragged from square to square by a magnetic field coming up through the board.', focus: ['pieces', 'board'], view: [-0.6, 0.55, 1], explode: { pieces: [0, 2.2, 0], board: [0, 0.6, 0] }, zoom: 0.95 },
-      { title: 'Belt-driven XY carriage', body: 'Lift the board and there is a plotter. Belts move a gantry along one axis and a carriage across it, so the magnet can reach any square.', focus: ['motion'], view: [0.45, 0.95, 0.8], explode: lifted, zoom: 0.9 },
-      { title: 'Electromagnet', body: 'The carriage holds an electromagnet. Switched on, it picks up a piece through the board. Switched off, it lets go.', focus: ['electromagnet'], view: [0.8, 0.4, 0.75], explode: { ...lifted, electromagnet: [0, 1.1, 0] }, zoom: 1.7 },
-      { title: 'Arduino Uno', body: 'An Arduino Uno runs the C++ firmware that drives the carriage and switches the magnet.', focus: ['controller'], view: [0.55, 0.9, 0.55], explode: { ...lifted, controller: [2.6, 0.5, 0] }, zoom: 1.5 },
+      { title: 'Belt-driven XY carriage', body: 'Lift the board and there is a plotter. Belts move a gantry along one axis and a carriage across it, so the magnet can reach any square.', focus: ['motion'], view: [0.45, 0.95, 0.8], hide: ['board', 'pieces'], explode: lifted, zoom: 0.9 },
+      { title: 'Electromagnet', body: 'The carriage holds an electromagnet. Switched on, it picks up a piece through the board. Switched off, it lets go.', focus: ['electromagnet'], view: [0.8, 0.4, 0.75], hide: ['board', 'pieces'], explode: { ...lifted, electromagnet: [0, 1.1, 0] }, zoom: 1.7 },
+      { title: 'Arduino Uno', body: 'An Arduino Uno runs the C++ firmware that drives the carriage and switches the magnet.', focus: ['controller'], view: [0.55, 0.9, 0.55], hide: ['board', 'pieces'], explode: { ...lifted, controller: [0, 2.9, 0] }, zoom: 1.5 },
       { title: 'Say the move', body: 'Speak a move out loud. Speech recognition turns it into text, the text becomes two squares, and the magnet drags the piece from one to the other.', focus: [], view: [-0.6, 1.1, 0.8], explode: { board: [0, 3, 0], pieces: [0, 3, 0] }, animate: 'voice', zoom: 1.08 },
     ],
   },
@@ -72,10 +74,10 @@ export const tours: Record<string, Tour> = {
     steps: [
       { title: 'A blimp that flies itself', body: 'A mylar balloon does the lifting, so the frame underneath only has to steer. Scroll to take it apart.', focus: [], view: [0.75, 0.12, 1], zoom: 1 },
       { title: 'Hung on four hooks', body: 'Each top corner of the frame has a small eyelet. A hook goes through each hole and holds the frame to the balloon.', focus: ['hooks', 'frame'], frame: ['frame'], view: [0.7, 0.42, 0.9], zoom: 0.92 },
-      { title: 'An ultralight frame', body: 'The body is 42 by 77 mm, and most of it is open space. Thin rails do the work, and two flat arms carry the motors.', focus: ['frame'], view: [-0.6, 0.75, 0.9], explode: aloft, zoom: 1 },
-      { title: 'Four small motors', body: 'The pair at the tips pushes forward, and running one faster than the other turns the blimp. The upright pair handles height.', focus: ['motors'], view: [0.45, 0.5, 1], explode: { ...aloft, motors: [0, 0.8, 0] }, animate: 'motors', zoom: 0.95 },
-      { title: 'Custom PCB', body: 'A custom board powers the blimp. The electronics sit on four posts in the middle of the frame, low down where the weight keeps it level.', focus: ['board'], view: [0.7, 0.85, 0.6], explode: { ...aloft, board: [0, 4.2, 0] }, zoom: 1.35 },
-      { title: 'PiCam', body: 'The camera sits on the nose, tilted 30 degrees down so it sees what is ahead and below.', focus: ['camera'], view: [0.55, -0.1, 1], explode: { ...aloft, camera: [0, -0.4, 1.4] }, zoom: 1.7 },
+      { title: 'An ultralight frame', body: 'The body is 42 by 77 mm, and most of it is open space. Thin rails do the work, and two flat arms carry the motors.', focus: ['frame'], view: [-0.6, 0.75, 0.9], hide: ['envelope', 'hooks'], explode: aloft, zoom: 1 },
+      { title: 'Four small motors', body: 'The pair at the tips pushes forward, and running one faster than the other turns the blimp. The upright pair handles height.', focus: ['motors'], view: [0.45, 0.5, 1], hide: ['envelope', 'hooks'], explode: { ...aloft, motors: [0, 0.8, 0] }, animate: 'motors', zoom: 0.95 },
+      { title: 'Custom PCB', body: 'I designed the board that supplies power and drives the motors. The electronics sit on four posts in the middle of the frame.', focus: ['board'], view: [0.7, 0.85, 0.6], hide: ['envelope', 'hooks'], explode: { ...aloft, board: [0, 4.2, 0] }, zoom: 1.35 },
+      { title: 'PiCam', body: 'The camera sits on the nose, tilted 30 degrees down so it sees what is ahead and below.', focus: ['camera'], view: [0.55, -0.1, 1], hide: ['envelope', 'hooks'], explode: { ...aloft, camera: [0, -0.4, 1.4] }, zoom: 1.7 },
       { title: 'See it, follow it', body: 'The camera picks out AprilTags, hands and faces. The blimp turns until the target is in the middle of the picture.', focus: [], frame: ['camera'], view: [-0.62, 0.24, 1], animate: 'vision', zoom: 8 },
     ],
   },
