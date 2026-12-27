@@ -1,3 +1,4 @@
+import { gmailApp } from '../lib/gmail';
 /**
  * All public-page behaviour. Module scripts run once per visit, while Astro's
  * ClientRouter replaces the DOM on every navigation, so everything that binds to
@@ -6,6 +7,7 @@
 import Lenis from 'lenis';
 import { tourTravel } from '../lib/tours/scroll';
 import { initDrive } from './drive';
+import { initPhotoWall, initPostcards } from './photos';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let page = new AbortController();
@@ -184,9 +186,20 @@ document.addEventListener('astro:page-load', () => {
   initDrive(page.signal);
   initReveals(page.signal);
   initExploded(page.signal);
+  initPhotoWall(page.signal);
+  initPostcards(page.signal);
   initTours(page.signal);
   updateChrome();
 });
 document.addEventListener('astro:before-swap', () => page.abort());
 // Stop the previous page's scroll momentum from carrying into the new one.
 document.addEventListener('astro:after-swap', () => lenis?.scrollTo(window.scrollY, { immediate: true, force: true }));
+
+// Phones open the Gmail app; computers follow the link to Gmail in a new tab.
+document.addEventListener('click', (event) => {
+  const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[data-gmail]');
+  const app = link && gmailApp(link.dataset.gmail!, navigator.userAgent, navigator.maxTouchPoints);
+  if (!app) return;
+  event.preventDefault();
+  window.location.href = app;
+});

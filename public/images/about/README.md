@@ -1,15 +1,10 @@
-# Homepage photo gallery
+# About page photos
 
-The homepage gallery intentionally contains labeled placeholders, not sample or generated personal photos.
+Add photos in the dashboard: upload and publish them in the Media Library, then assign them under **About photo wall** or **About postcards**. The title and caption say what each photo is from.
 
-To add your homepage portrait, copy it here as `jai-portrait.jpg`. The homepage will use it automatically. You can also set a profile photo in the About section of the CMS.
+- **Photo wall:** up to 24 photos hung around the heading.
+- **Postcards:** the looping row below it. The title is on the front; the caption and date are on the back.
 
-To add a photo:
+`workbench/` holds renders of the Wizard Chess model. Each section shows them only until it has photos of its own.
 
-1. Copy your image into this folder.
-2. In `src/pages/index.astro`, find the `photoSlots` list.
-3. Set that slot's `src` to `/images/about/your-file.jpg` and `alt` to a concise description of the image.
-
-The `filename` value shown in each placeholder is a suggested filename. You can replace it or add more slots to `photoSlots`. Images are lazy-loaded below the fold.
-
-The photo strip loops continuously at a steady speed. Use its **Pause photos** control to stop it; visitors who prefer reduced motion get a stationary, horizontally scrollable strip.
+For the homepage portrait, copy it here as `jai-portrait.jpg`, or set a profile photo in the dashboard.

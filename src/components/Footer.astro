@@ -2,12 +2,13 @@
 import Gear from './gears/Gear.astro';
 import Rack from './gears/Rack.astro';
 import { placeTrain } from '../lib/gears';
+import { gmailCompose } from '../lib/gmail';
 import { getGeneratedAbout } from '../lib/cms/generated-settings';
 
 const social = (await getGeneratedAbout())?.socialLinks;
 const EMAIL = 'jainavaneeth@gmail.com';
 const contacts = [
-  { label: 'Email', href: `mailto:${EMAIL}`, teeth: 34, icon: 'M3 6h18v12H3zM3 7l9 7 9-7' },
+  { label: 'Email', href: gmailCompose(EMAIL), gmail: EMAIL, teeth: 34, icon: 'M3 6h18v12H3zM3 7l9 7 9-7' },
   { label: 'GitHub', href: social?.github ?? 'https://github.com/CodingJackalNoob', teeth: 24, icon: 'M9 19c-4 1.3-4-2-6-2.500M15 21.500v-3.300c0-1 .1-1.400-.5-2 2.800-.3 5.500-1.400 5.500-6a4.600 4.600 0 0 0-1.300-3.200 4.200 4.200 0 0 0-.1-3.200s-1.100-.3-3.500 1.300a12.300 12.300 0 0 0-6.200 0C6.500 3.500 5.400 3.800 5.400 3.800a4.200 4.200 0 0 0-.1 3.200A4.600 4.600 0 0 0 4 10.200c0 4.600 2.700 5.700 5.500 6-.6.6-.6 1.200-.5 2v3.300' },
   ...(social?.linkedin ? [{ label: 'LinkedIn', href: social.linkedin, teeth: 24, icon: 'M4 9.500v10M4 5v.1M9.500 19.500v-10M9.500 13.500c0-2.500 1.700-4 4-4s4 1.500 4 4v6' }] : []),
   { label: 'Resume', href: 'https://docs.google.com/document/d/15bTIqRBPBd6BytwSrfBseb7gckVknX4qZqFh-7cwzYg/edit?tab=t.0', teeth: 24, icon: 'M6 2.500h8l4 4v15H6zM14 2.500v4h4M9 12h6M9 16h6' },
@@ -25,7 +26,8 @@ const [left, right, top, bottom] = [edge(-1, 'x'), edge(1, 'x'), edge(-1, 'y'), 
       <div class="footer-copy">
         <h2>Have a question about a build?</h2>
         <p>Email is the quickest way to reach me.</p>
-        <a class="footer-mail" href={`mailto:${EMAIL}`}>{EMAIL}</a>
+        <a class="footer-mail" href={gmailCompose(EMAIL)} data-gmail={EMAIL} target="_blank" rel="noopener noreferrer">{EMAIL}</a>
+        <p class="footer-alt">Not on Gmail? <a href={`mailto:${EMAIL}`}>Use another email app</a></p>
       </div>
       <ul class="contact-train" style={`--w:${(right - left).toFixed(2)};--h:${(bottom - top).toFixed(2)}`}>
         {contacts.map((contact, index) => {
@@ -33,7 +35,7 @@ const [left, right, top, bottom] = [edge(-1, 'x'), edge(1, 'x'), edge(-1, 'y'), 
           const external = contact.href.startsWith('http');
           return (
             <li class="crank" style={`--x:${(gear.x - left).toFixed(3)};--y:${(gear.y - top).toFixed(3)};--size:${gear.teeth + 2.4}`}>
-              <a href={contact.href} data-nudge target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>
+              <a href={contact.href} data-gmail={'gmail' in contact ? contact.gmail : undefined} data-nudge target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>
                 <Gear teeth={gear.teeth} phase={gear.phase} direction={gear.direction} hub={0.66} spokes={index ? 8 : 12} />
                 <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d={contact.icon} /></svg>{contact.label}</span>
               </a>

@@ -1,0 +1,44 @@
+---
+import type { Photo } from '../lib/about-photos';
+import Gear from './gears/Gear.astro';
+
+interface Props { photos: Photo[] }
+const { photos } = Astro.props;
+// One set has to be wider than the screen; three of them leave room to hold a card still.
+const set = Array.from({ length: Math.ceil(9 / photos.length) }, () => photos).flat();
+---
+
+<section class="postcards" data-postcards aria-labelledby="postcards-title">
+  <div class="wrap sec-head"><h2 id="postcards-title">Postcards</h2><button class="text-button mono" type="button" aria-pressed="false" data-postcards-pause>Pause postcards</button></div>
+  <div class="postcard-window">
+    <ul class="postcard-track" data-postcard-track>
+      {[0, 1, 2].map((copy) => set.map((photo, index) => {
+        const repeat = copy > 0 || index >= photos.length;
+        return (
+          <li aria-hidden={repeat ? 'true' : undefined}>
+            <button class="postcard" type="button" data-postcard aria-pressed="false" tabindex={repeat ? -1 : undefined} style={`--lean:${[-1.6, 1.2, -0.7, 1.8, -1.3][index % 5]}deg`}>
+              <span class="postcard-inner">
+                <span class="postcard-front">
+                  <img src={photo.src} srcset={photo.srcSet} sizes="380px" width={photo.width} height={photo.height} alt={photo.alt} loading="lazy" style={photo.focus && `object-position:${photo.focus}`} draggable="false" />
+                  {photo.title && <span class="postcard-title">{photo.title}</span>}
+                </span>
+                <span class="postcard-back">
+                  <span class="postcard-message">
+                    {photo.title && <strong>{photo.title}</strong>}
+                    {photo.caption && <span>{photo.caption}</span>}
+                    <span class="postcard-sign">Jai</span>
+                  </span>
+                  <span class="postcard-address">
+                    <span class="postcard-stamp" aria-hidden="true"><Gear teeth={16} hub={0.42} spokes={5} bore={1.5} /></span>
+                    <svg class="postcard-mark" viewBox="0 0 120 60" aria-hidden="true"><circle cx="30" cy="30" r="26" /><circle cx="30" cy="30" r="17" /><path d="M58 16q8-6 16 0t16 0 16 0 14-2M60 26q8-6 16 0t16 0 16 0 12-2M60 36q8-6 16 0t16 0 16 0 12-2M58 46q8-6 16 0t16 0 16 0 14-2" /></svg>
+                    <span class="postcard-lines"><span>To whoever is reading</span><span>{photo.date ?? ''}</span><span></span></span>
+                  </span>
+                </span>
+              </span>
+            </button>
+          </li>
+        );
+      }))}
+    </ul>
+  </div>
+</section>

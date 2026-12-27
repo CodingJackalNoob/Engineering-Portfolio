@@ -420,12 +420,12 @@ function renderAssignmentItems(field: HTMLElement) {
     controls.append(focal);
     if (field.dataset.metadata === 'moment') {
       const settings = item.displaySettings;
-      addField('Moment title', String(settings.title ?? ''), (value) => { settings.title = value; assignmentDirty.add(field); });
+      addField('Title (what the photo is from)', String(settings.title ?? ''), (value) => { settings.title = value; assignmentDirty.add(field); });
       addField('Date (optional)', String(settings.date ?? ''), (value) => { settings.date = value; assignmentDirty.add(field); }, 'text');
       const visibleLabel = document.createElement('label'); visibleLabel.className = 'media-visible-toggle';
       const visible = document.createElement('input'); visible.type = 'checkbox'; visible.checked = settings.visible !== false;
       visible.addEventListener('change', () => { settings.visible = visible.checked; assignmentDirty.add(field); });
-      visibleLabel.append(visible, document.createTextNode('Show on homepage')); controls.append(visibleLabel);
+      visibleLabel.append(visible, document.createTextNode('Show on the page')); controls.append(visibleLabel);
     }
     const actions = document.createElement('div'); actions.className = 'media-assignment-actions';
     const orderButton = (label: string, offset: number, disabled: boolean) => {

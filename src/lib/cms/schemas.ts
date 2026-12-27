@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const httpsUrl = z.url().refine((value) => new URL(value).protocol === 'https:');
+const httpsUrl = z.url({ protocol: /^https$/ });
 const linkUrl = httpsUrl.optional().or(z.literal(''));
 const imageSource = z.string().refine((value) => {
   if (value.startsWith('/') && !value.startsWith('//') && !value.includes('\\')) return true;
@@ -16,6 +16,8 @@ const imageSchema = z.object({
   caption: z.string().optional(),
 });
 const videoEmbedUrl = z.url().refine((value) => {
+  // Zod still runs this when the URL check above has failed.
+  if (!URL.canParse(value)) return false;
   const parsed = new URL(value);
   return (
     (parsed.hostname === 'www.youtube-nocookie.com' && parsed.pathname.startsWith('/embed/')) ||

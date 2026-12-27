@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const optionalUrl = z.url().refine((value) => new URL(value).protocol === 'https:')
+const optionalUrl = z.url({ protocol: /^https$/ })
   .optional().or(z.literal('')).transform((value) => value || undefined);
 
 export const aboutSettingsSchema = z.object({
